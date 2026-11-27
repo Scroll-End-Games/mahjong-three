@@ -1,0 +1,1556 @@
+// The screen of Mahjong Three (design-v1_5.md, section 6): it draws the state
+// of the game, passes taps to the rules, moves the tiles, and keeps what the
+// player chose. The rules live in core.js; this file only shows them.
+//
+// So far (tasks 07 to 11b): the header with its line, the board, the aside
+// row, the tray and the three helpers; the panels "Stage cleared" and "Tray
+// full"; the menu with Restart stage, the two helps, the switches Sound,
+// Vibration and Dark look, and the version; at the first start How to play
+// with the first-tap ring; saving on the phone (store.js), so that a reload
+// or a closed browser brings everything back; the moves of section 6, each
+// with its time from style.css; the sounds and the short vibrations of
+// section 9 at their moments, made by sound.js and never waited for; the
+// fourteen pictures drawn once as bitmaps, in the look on screen and at the
+// size of a tile, which every tile of their kind shows (section 7); and the
+// worker sw.js, registered at the end, which keeps the game for playing
+// without internet.
+//
+// Each tile is one <button>, made once per deal and kept by its id. It is
+// only ever moved with its transform: nothing is drawn again from scratch.
+// The state changes at once on every tap and is drawn at once; a movement
+// only shows the way to it, so a second tap during a movement counts at once.
+
+import { CLASSES, bitmapSize, pictureSvg } from "./bitmaps.js";
+import { TRAY_SIZE, deal, freeTiles, makeRandom, newGame, setAside, shuffle, slotsFromBlocks, tap, undo } from "./core.js";
+import { buzz, setSwitches, sfx, wake } from "./sound.js";
+import { stageFor } from "./stages.js";
+import { load, save } from "./store.js";
+import { texts } from "./texts.js";
+import { tiles } from "./tiles.js";
+
+// Sizes of section 6, in CSS pixels.
+const MAX_CELL = 58; // the largest step from one tile to the next
+const MIN_FACE = 44; // a tile's face is never smaller than this
+const GAP = 2; // between two neighbours: a face is its cell less this
+const SMALL = 44; // a tile in the tray or set aside
+const ASIDE_IN = 6; // the first set-aside place, in from the outline's left and top
+const ASIDE_STEP = 54; // from one set-aside place to the next
+const RING_OUT = 6; // the first-tap ring lies this far out from its tile's face
+
+// The moves of section 6: their shapes here, their times in style.css (ms()).
+const ARC = 46; // px: a flight to the tray arcs this far above its higher end (move 2)
+const ARC_LOW = 26; // px: the arc of Undo and of Set aside (moves 9 and 10)
+const LEAN = 7; // degrees a flying tile leans toward where it goes
+const GROW = 0.12; // how much larger a flying tile is halfway
+const DROP = 30; // px: a dealt tile drops into its place from this far above (move 1)
+const SNAP = 1.08; // three the same snap together this much larger (move 5) ...
+const SNAP_UP = 5; // ... and this many px above the middle one's place
+const BURST = 1.32; // then they burst, growing to this ...
+const BURST_UP = 12; // ... and rising to this many px above the middle place
+const CLIMB = 2600; // ms: a match this soon after the one before climbs a step (section 9)
+const CONFETTI = 18; // pieces from three the same, 4 more for each step up to step 4 (move 6)
+const CONFETTI_MORE = 320; // ms: each piece flies up to this much longer, at random
+const RAIN = 70; // pieces that rain down when a stage is cleared (move 14)
+const RAIN_FALL = 380; // px a piece has fallen halfway
+const RAIN_BELOW = 40; // px below the column where a piece ends
+const RAIN_MORE = 900; // ms: each piece falls up to this much longer, at random
+
+const WOBBLE = [0, -1.4, 1.1, -0.6, 0].map((d) => ({ transform: `rotate(${d}deg)` })); // move 12
+const TRAY_SHAKE = [0, -7, 6, -4, 2, 0].map((x) => ({ transform: `translateX(${x}px)` })); // move 13
+const SAYS_NO = [0, -2.5, 2.5, -1.5, 0].map((x) => ({ transform: `translateX(${x}px)` })); // move 8
+
+// Each picture's colour and second colour (section 7, the table of kinds),
+// which its confetti takes; a picture without a second colour gives gold.
+const HUES = [
+  ["green"], ["yellow"], ["black", "yellow"], ["blue"], ["red", "yellow"], ["yellow"], ["red", "yellow"],
+  ["black", "green"], ["blue"], ["yellow"], ["blue", "yellow"], ["black"], ["red", "yellow"], ["green"],
+];
+const LIGHTER = new Set(["red", "blue", "yellow", "green"]); // hues with a lighter confetti (black has none)
+const RAIN_HUES = ["red", "blue", "yellow", "green", "gold", "face"];
+const RAIN_LIGHTER = new Set(["red", "blue", "green"]);
+
+const root = document.documentElement;
+const rootStyle = getComputedStyle(root);
+const byId = (id) => document.getElementById(id);
+const column = byId("game");
+const layer = byId("tiles");
+const fx = byId("fx");
+const boardEl = byId("board");
+const guideEl = byId("asideGuide");
+const trayEl = byId("tray");
+const slotEls = Array.from(trayEl.querySelectorAll(".slot"));
+const lineFill = byId("lineFill");
+const stageTitle = byId("stageTitle");
+const helperEls = { undo: byId("hUndo"), aside: byId("hAside"), shuffle: byId("hShuffle") };
+const ringEl = byId("ring");
+const scrim = byId("scrim");
+const menuBtn = byId("menuBtn");
+const menuEl = byId("menu");
+const panels = { howto: byId("howtoPanel"), won: byId("wonPanel"), lost: byId("lostPanel") };
+const starEls = Array.from(panels.won.querySelectorAll(".stars svg"));
+const lostUndo = byId("pUndo");
+const lostAside = byId("pAside");
+const switches = { sound: byId("swSound"), vibration: byId("swVibration"), dark: byId("swDark") };
+const themeTags = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+// The pictures, drawn once as bitmaps (section 7, "Drawn once, as bitmaps").
+// A picture drawn into the page as SVG makes the browser draw its paper
+// shadows again whenever a move changes the part of the board it lies in; a
+// bitmap is drawn once, and after that the browser only copies it. A run
+// makes the fourteen pictures in the look on screen and at the size of a
+// tile: first as SVG images, then, while the game goes on, as bitmaps; the
+// newest run wins, and a tile takes a new image once it has loaded, so that
+// nothing flashes. The pictures are our own and ship with the game
+// (test/tiles.test.js proves that they hold no script, handler, link or
+// style); bitmaps.js writes in the colours of the variables of style.css and
+// the filter of index.html. Nothing from a save, the address or the player
+// goes into them, and no picture goes into the page as markup: its SVG text
+// becomes an image. A run writes nothing to the console (section 1, point 7):
+// when its bitmaps cannot be made it is dropped and the tiles keep what they
+// show, and SVG images that cannot be loaded are shown all the same, so that
+// the tiles keep to the look on screen (drawBitmaps).
+const GIVE_BACK = 5000; // ms: an object URL that no tile can be given any more is given back this much later
+const pictureUrls = { svg: null, bitmap: null }; // kind -> object URL: its SVG image, and its bitmap once ready
+let pictureRun = 0; // the newest run
+let pictureSize = 0; // the size the newest run draws at: bitmapSize(face, devicePixelRatio)
+let lookChanged = false; // the look changed: the bitmaps go once the newest run's SVG images have loaded
+
+// The phone's storage. Asking for it can itself throw, in a browser that
+// blocks storage; then nothing is kept, and the game still plays.
+function phoneStorage() {
+  try {
+    return window.localStorage;
+  } catch (error) {
+    return null;
+  }
+}
+const storage = phoneStorage();
+
+// What the phone kept (section 8): store.js gives each field its default when
+// it is missing or of the wrong kind, and a game only when the rules could
+// have made it.
+const saved = load(storage);
+
+// What the player has reached and chosen. The look comes from <html>: the
+// inline script in index.html set it from the same saved field before the
+// page was drawn (section 7), so the switch shows the look on screen.
+let reached = saved.reached; // the highest stage reached
+let look = ["light", "dark"].includes(root.getAttribute("data-look")) ? root.getAttribute("data-look") : null; // null: follow the phone
+let sound = saved.sound;
+let vibration = saved.vibration;
+setSwitches(sound, vibration); // sound.js follows both switches from the start (section 9)
+
+// The game and what is open on the screen.
+let game = null; // the state of the game, as core.js makes it
+let extent = null; // the stage's slots: their smallest and largest x, y and z, and how many
+let geom = null; // where everything lies in the column, from measure()
+let measured = 0; // how often the column was measured: a flight that outlives a new size lands at its new place at once
+let menuOpen = false;
+let howtoOpen = false; // How to play at the first start
+let endOpen = null; // "won" or "lost" once its end panel has opened, after the wait of moves 13 and 14
+let ringId = null; // the tile the first-tap ring shows, or null
+let warned = false; // move 12 has fired for the tray as it is now
+let step = 0; // the climbing chime's step (section 9): it grows the confetti of move 6
+let lastMatch = -Infinity; // performance.now() when the last three the same landed
+const els = new Map(); // tile id -> its <button>
+const placed = new Map(); // tile id -> the place it was last given: x, y, s, z and its transform
+const groups = []; // three the same, from the tap that made them until they have burst (moves 2 to 5)
+const traySlotOf = new Map(); // tile id -> the tray place it was last drawn at
+const flipping = new Map(); // tile id -> its <button>, while Shuffle has not swapped its picture yet
+const running = new WeakMap(); // element -> the Web Animations it runs itself (a deal, a flight, a snap)
+
+const newSeed = () => Date.now() % 2147483647;
+
+// ---------- words ----------
+
+// A word from texts.js. A key it does not hold is a mistake in the code, so it
+// stops here with a message in the console instead of showing "undefined".
+function word(key) {
+  const text = texts[key];
+  if (typeof text !== "string") throw new Error(`texts.js holds no word "${key}"`);
+  return text;
+}
+
+function fillLines(list, lines) {
+  list.textContent = "";
+  lines.forEach((line) => {
+    const item = document.createElement("li");
+    item.textContent = line;
+    list.appendChild(item);
+  });
+}
+
+// iPhones and iPads; an iPad says it is a Mac, but it has touch.
+function onIphone() {
+  const agent = navigator.userAgent;
+  return /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
+}
+
+// Puts every word into the page, once, with textContent.
+function fillWords() {
+  document.querySelectorAll("[data-text]").forEach((el) => {
+    el.textContent = word(el.dataset.text);
+  });
+  document.querySelectorAll("[data-label]").forEach((el) => {
+    el.setAttribute("aria-label", word(el.dataset.label));
+  });
+  fillLines(byId("howtoLines"), texts.howToPlayLines);
+  fillLines(byId("howtoPanelLines"), texts.howToPlayLines);
+  // The help that fits the phone comes first (section 8).
+  fillLines(byId("homeLines"), onIphone() ? [word("homeIphone"), word("homeAndroid")] : [word("homeAndroid"), word("homeIphone")]);
+  byId("version").textContent = `${word("name")} ${word("version")}`;
+}
+
+// ---------- the board ----------
+
+// The smallest and largest x, y and z of a stage's slots, and their number.
+// The board is centred by these, so it never moves as it empties.
+function extentOf(slots) {
+  const xs = slots.map((slot) => slot.x);
+  const ys = slots.map((slot) => slot.y);
+  const zs = slots.map((slot) => slot.z);
+  return {
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minY: Math.min(...ys),
+    maxY: Math.max(...ys),
+    maxZ: Math.max(...zs),
+    count: slots.length,
+  };
+}
+
+// Measures the column the phone gives (section 6, "Board"): the cell, the
+// face, the lift, where the stage starts so that it lies centred in the
+// board, and the places of the tray and the aside row. All of it is in the
+// tile layer's own pixels, since the tiles lie in that layer. A wobble or a
+// shake of the tray (moves 12 and 13) stops first, so its places are measured
+// where they rest.
+function measure() {
+  halt(trayEl);
+  const origin = layer.getBoundingClientRect();
+  const board = boardEl.getBoundingClientRect();
+  const guide = guideEl.getBoundingClientRect();
+
+  // The cell is rounded down to a whole pixel, so that a face and its picture
+  // are a whole number of pixels too (section 6, "Board").
+  const cell = Math.max(MIN_FACE + GAP, Math.floor(Math.min(MAX_CELL, board.width / 7, board.height / 9)));
+  const face = cell - GAP;
+  const lift = cell / 8;
+  const w = ((extent.maxX + 2 - extent.minX) / 2) * cell;
+  const h = ((extent.maxY + 2 - extent.minY) / 2) * cell;
+
+  measured += 1;
+  geom = {
+    cell,
+    face,
+    lift,
+    x0: board.left - origin.left + (board.width - w) / 2 - (extent.minX / 2) * cell,
+    y0: board.top - origin.top + (board.height - h) / 2 - (extent.minY / 2) * cell + (extent.maxZ * lift) / 2,
+    tray: slotEls.map((slot) => {
+      const r = slot.getBoundingClientRect();
+      return { x: r.left - origin.left, y: r.top - origin.top };
+    }),
+    aside: [0, 1, 2].map((j) => ({
+      x: guide.left - origin.left + ASIDE_IN + ASIDE_STEP * j,
+      y: guide.top - origin.top + ASIDE_IN,
+    })),
+    middle: { x: board.left - origin.left + board.width / 2, y: board.top - origin.top + board.height / 2 },
+  };
+  column.style.setProperty("--cell", `${cell}px`);
+  column.style.setProperty("--tile", `${face}px`);
+  // The pictures are drawn at the size of a tile: the first measure, a new
+  // face or a new number of device pixels per CSS pixel makes them (again).
+  if (bitmapSize(face, pixelRatio()) !== pictureSize) makePictures(false);
+}
+
+// A tile's place: where its top left lies, its scale, and its z-index in the
+// tile layer (a higher layer lies above; within a layer a lower row lies above
+// the row behind it).
+function boardPlace(tile) {
+  return {
+    x: geom.x0 + (tile.x / 2) * geom.cell + 1,
+    y: geom.y0 + (tile.y / 2) * geom.cell + 1 - tile.z * geom.lift,
+    s: 1,
+    z: 10 + tile.z * 100 + tile.y * 2,
+  };
+}
+function trayPlace(i) {
+  return { x: geom.tray[i].x, y: geom.tray[i].y, s: SMALL / geom.face, z: 1000 + i };
+}
+function asidePlace(j) {
+  return { x: geom.aside[j].x, y: geom.aside[j].y, s: SMALL / geom.face, z: 900 + j };
+}
+
+const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places;
+const px = (n) => `${round(n, 2)}px`;
+const transformOf = (p) => `translate(${px(p.x)}, ${px(p.y)}) scale(${round(p.s, 4)})`;
+
+// The same place, grown k times around the face's centre and raised by up px.
+function around(p, k, up) {
+  const half = (geom.face * p.s) / 2;
+  return { x: p.x + half * (1 - k), y: p.y + half * (1 - k) - up, s: p.s * k };
+}
+
+// Gives a tile its place, if that changed: only its transform and z-index.
+// With the class "move" it slides there (move 3); a tile in flight keeps its
+// z-index until it lands.
+function setPlace(el, id, p) {
+  const transform = transformOf(p);
+  const last = placed.get(id);
+  if (last && last.transform === transform && last.z === p.z) return;
+  el.style.transform = transform;
+  if (!el.classList.contains("fly")) el.style.zIndex = String(p.z);
+  placed.set(id, { x: p.x, y: p.y, s: p.s, z: p.z, transform });
+}
+
+// One tile: a button holding its body; setKind puts the picture in.
+function makeTile(tile) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "tile move";
+  el.dataset.id = String(tile.id);
+  const body = document.createElement("span");
+  body.className = "body";
+  el.appendChild(body);
+  els.set(tile.id, el);
+  return el;
+}
+const bodyOf = (el) => el.firstChild;
+
+// Puts a tile's picture into its body and its name into its label, when they
+// changed: a new tile, or a tile whose picture Shuffle swapped. The picture is
+// an image that fills the face and takes no taps (style.css); alt is empty,
+// since the label names the picture, and "sync" decoding keeps the browser
+// from showing the tile without its picture while it decodes one.
+function setKind(el, kind) {
+  if (el.dataset.kind === String(kind)) return;
+  el.dataset.kind = String(kind);
+  el.setAttribute("aria-label", tiles[kind].name);
+  const body = bodyOf(el);
+  body.textContent = "";
+  const img = document.createElement("img");
+  img.className = "pic";
+  img.alt = "";
+  img.draggable = false;
+  img.decoding = "sync";
+  const src = pictureSrc(kind);
+  if (src) img.src = src;
+  body.appendChild(img);
+}
+
+// ---------- the pictures (section 7, "Drawn once, as bitmaps") ----------
+
+const pixelRatio = () => (window.devicePixelRatio > 0 ? window.devicePixelRatio : 1);
+
+// What a tile of this kind shows now: the bitmap of its kind, or its SVG image
+// while the bitmaps are not ready.
+function pictureSrc(kind) {
+  const urls = pictureUrls.bitmap || pictureUrls.svg;
+  return urls ? urls[kind] : "";
+}
+
+// Every tile's image takes what its kind shows now; three the same on their
+// way out too, and a tile that Shuffle has not flipped yet keeps its kind.
+function showPictures() {
+  layer.querySelectorAll(".tile").forEach((el) => {
+    const img = bodyOf(el).firstChild;
+    const src = pictureSrc(Number(el.dataset.kind));
+    if (img && src && img.getAttribute("src") !== src) img.src = src;
+  });
+}
+
+// Object URLs that no tile can be given any more go back to the browser a
+// moment later, so that old pictures do not stay in memory.
+function giveBack(urls) {
+  if (urls) setTimeout(() => urls.forEach((url) => URL.revokeObjectURL(url)), GIVE_BACK);
+}
+
+// A run: at the first measure(), when the look changes (relook is true), and
+// when measure() finds a new size. It reads the colours from the variables of
+// style.css and the filter from index.html and makes the fourteen SVG images
+// now. At the first run no tile shows a picture yet, so the tiles take them
+// at once; the rest is done while the game goes on (drawBitmaps).
+function makePictures(relook) {
+  const run = (pictureRun += 1);
+  if (relook) lookChanged = true;
+  let svg;
+  let size;
+  try {
+    size = bitmapSize(geom.face, pixelRatio());
+    pictureSize = size;
+    const colours = {};
+    Object.values(CLASSES).forEach((name) => {
+      colours[name] = rootStyle.getPropertyValue(name).trim();
+    });
+    const filter = byId("paper").outerHTML;
+    const sources = tiles.map((picture) => pictureSvg(picture.svg, colours, filter, size));
+    svg = sources.map((source) => URL.createObjectURL(new Blob([source], { type: "image/svg+xml" })));
+  } catch (error) {
+    return; // dropped: the tiles keep what they show
+  }
+  if (!pictureUrls.svg) pictureUrls.svg = svg;
+  drawBitmaps(run, svg, size).catch(() => {});
+}
+
+// Loads images from object URLs, all at the same time; gives them once every
+// one of them can be shown.
+async function loadAll(urls) {
+  const images = urls.map((url) => {
+    const image = new Image();
+    image.src = url;
+    return image;
+  });
+  await Promise.all(images.map((image) => image.decode()));
+  return images;
+}
+
+// The rest of a run, while the game goes on. A tile takes a new image only
+// once that image has loaded, so that no tile shows its face without its
+// picture for a moment (the brief: nothing flashes). First the SVG images:
+// after a change of the look they take the place of the old look's bitmaps;
+// when only the size changed, the tiles keep their bitmaps. Then each SVG
+// image is drawn into a canvas of its size in a task of its own, so that no
+// task of the page is long and a tap never waits, and each canvas is kept as
+// a PNG while the next is drawn, since the browser makes a PNG only in its
+// spare time, and on a page that has none it waits up to a second. The canvas
+// is one the browser keeps in memory ("willReadFrequently"): one kept on the
+// graphics card makes the page wait, up to 0.1 s for each picture, for the
+// card to hand its pixels back while it is busy drawing the board. When all
+// fourteen bitmaps have loaded, every tile's image takes the bitmap of its
+// kind. A run that a newer one overtakes is dropped. If the SVG images cannot
+// be loaded, the tiles take them all the same, so that they show the look on
+// screen, but no bitmaps are drawn from them; if the bitmaps cannot be drawn,
+// kept or loaded, the run is dropped and the tiles keep what they show.
+async function drawBitmaps(run, svg, size) {
+  let images = null;
+  try {
+    images = await loadAll(svg);
+  } catch (error) {
+    // the tiles take the SVG images all the same, below; no bitmaps
+  }
+  if (run !== pictureRun) {
+    if (pictureUrls.svg !== svg) giveBack(svg);
+    return;
+  }
+  if (pictureUrls.svg !== svg) {
+    giveBack(pictureUrls.svg);
+    pictureUrls.svg = svg;
+  }
+  if (lookChanged) {
+    lookChanged = false;
+    giveBack(pictureUrls.bitmap);
+    pictureUrls.bitmap = null;
+  }
+  if (!pictureUrls.bitmap) showPictures();
+  if (!images) return;
+  const kept = [];
+  try {
+    for (const image of images) {
+      await new Promise((done) => setTimeout(done)); // each picture in a task of its own
+      if (run !== pictureRun) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      canvas.getContext("2d", { willReadFrequently: true }).drawImage(image, 0, 0, size, size);
+      kept.push(new Promise((done) => canvas.toBlob(done, "image/png")).catch(() => null));
+    }
+  } catch (error) {
+    return;
+  }
+  const pngs = await Promise.all(kept);
+  if (run !== pictureRun || pngs.some((png) => !png)) return;
+  const bitmap = pngs.map((png) => URL.createObjectURL(png));
+  let loaded = null;
+  try {
+    loaded = await loadAll(bitmap);
+  } catch (error) {
+    // dropped below
+  }
+  if (!loaded || run !== pictureRun) {
+    giveBack(bitmap);
+    return;
+  }
+  giveBack(pictureUrls.bitmap);
+  pictureUrls.bitmap = bitmap;
+  showPictures();
+}
+
+// ---------- the tray's places ----------
+
+// Where a tapped tile goes in the tray, by the rule of tap (core.js, section
+// 3): right after the last tile of its kind, or at the end.
+function landingIndex(tray, kind) {
+  for (let i = tray.length - 1; i >= 0; i -= 1) {
+    if (tray[i].kind === kind) return i + 1;
+  }
+  return tray.length;
+}
+
+// The places of the tray's tiles, in order: the tray's seven, less those that
+// three the same still hold, since the tray closes up only after they have
+// burst (move 5). A three gives up its places, and bursts where it is, above
+// the others, when too few places are left (the oldest first), when it would
+// lie between two tiles of one picture (they sit side by side), or when a
+// tile would have to cross it to reach its new place; the tray then closes
+// up at once, as on looks-v1_2.html.
+function traySlots(tray) {
+  for (;;) {
+    const holding = groups.filter((group) => group.holding);
+    const held = new Set();
+    holding.forEach((group) => group.slots.forEach((slot) => held.add(slot)));
+    const free = slotEls.map((slot, i) => i).filter((i) => !held.has(i));
+    let release = free.length < tray.length ? holding[0] : null;
+    for (let g = 0; g < holding.length && !release; g += 1) {
+      const lo = Math.min(...holding[g].slots);
+      const hi = Math.max(...holding[g].slots);
+      const across = (a, b) => (a < lo && b > hi) || (a > hi && b < lo);
+      for (let i = 0; i < tray.length && !release; i += 1) {
+        const was = traySlotOf.get(tray[i].id);
+        if (was !== undefined && across(was, free[i])) release = holding[g];
+        if (i > 0 && tray[i].kind === tray[i - 1].kind && across(free[i - 1], free[i])) release = holding[g];
+      }
+    }
+    if (!release) return free.slice(0, tray.length);
+    release.holding = false;
+    release.els.forEach((el) => {
+      if (!el.classList.contains("fly")) el.style.zIndex = "2500";
+    });
+  }
+}
+
+// ---------- the helpers ----------
+
+// Whether each helper can act now: it has a use left and something to do,
+// as core.js decides it (section 6, "Helpers").
+const canUndo = () => game.helpers.undo >= 1 && game.last !== null && game.status !== "won";
+const canAside = () => game.helpers.aside >= 1 && game.tray.length > 0 && game.status !== "won";
+const canShuffle = () =>
+  game.helpers.shuffle >= 1 && game.status === "playing" && new Set(game.board.map((tile) => tile.kind)).size >= 2;
+
+// A helper shows its uses left, and is switched off when it cannot act.
+function setHelper(button, uses, canAct) {
+  button.disabled = !canAct;
+  if (button.disabled) button.classList.remove("press");
+  button.querySelector(".badge").textContent = String(uses);
+}
+
+// ---------- drawing ----------
+
+// Shows the state: every tile whose place changed gets its new transform at
+// once (and slides there), a tile that came back with Undo gets a new
+// element, covered tiles get their veil (it fades, through style.css), and the
+// title, the line, the helpers and the aside outline follow. Tiles that left
+// with three the same are no longer drawn here: they burst on their own.
+function draw() {
+  const free = new Set(freeTiles(game.board).map((tile) => tile.id));
+  const slots = traySlots(game.tray);
+  // Move 12 fires again only after the count has changed: a tray that no
+  // longer holds 6, even for a moment between two checks, arms it again.
+  if (!(game.status === "playing" && game.tray.length === TRAY_SIZE - 1)) warned = false;
+  const where = new Map(); // id -> { tile, place, covered }
+  game.board.forEach((tile) => where.set(tile.id, { tile, place: boardPlace(tile), covered: !free.has(tile.id) }));
+  traySlotOf.clear();
+  game.tray.forEach((tile, i) => {
+    where.set(tile.id, { tile, place: trayPlace(slots[i]), covered: false });
+    traySlotOf.set(tile.id, slots[i]);
+  });
+  game.aside.forEach((tile, j) => where.set(tile.id, { tile, place: asidePlace(j), covered: false }));
+
+  els.forEach((el, id) => {
+    if (where.has(id)) return;
+    halt(el);
+    el.remove();
+    els.delete(id);
+    placed.delete(id);
+  });
+
+  where.forEach(({ tile, place, covered }, id) => {
+    const known = els.get(id);
+    const el = known || makeTile(tile);
+    if (!flipping.has(id)) setKind(el, tile.kind);
+    setPlace(el, id, place);
+    el.classList.toggle("covered", covered);
+    el.setAttribute("aria-disabled", covered ? "true" : "false");
+    // A new tile goes into the page only now, with its place and veil set,
+    // so it neither slides nor fades in.
+    if (!known) layer.appendChild(el);
+  });
+
+  const title = `${word("stage")} ${game.stage}`;
+  if (stageTitle.textContent !== title) stageTitle.textContent = title;
+  lineFill.style.transform = `scaleX(${(extent.count - game.board.length) / extent.count})`;
+  guideEl.classList.toggle("on", game.aside.length > 0);
+  setHelper(helperEls.undo, game.helpers.undo, canUndo());
+  setHelper(helperEls.aside, game.helpers.aside, canAside());
+  setHelper(helperEls.shuffle, game.helpers.shuffle, canShuffle());
+}
+
+// The first-tap ring, around its tile while it shows.
+function drawRing() {
+  const tile = ringId === null ? undefined : game.board.find((t) => t.id === ringId);
+  ringEl.hidden = !tile;
+  if (!tile) return;
+  const p = boardPlace(tile);
+  ringEl.style.left = `${round(p.x - RING_OUT, 2)}px`;
+  ringEl.style.top = `${round(p.y - RING_OUT, 2)}px`;
+}
+
+// The panel that shows: How to play at the first start, else "Stage cleared"
+// or "Tray full" once it has opened after its wait, else none.
+function openPanel() {
+  if (howtoOpen) return "howto";
+  return endOpen;
+}
+
+// The panels, the menu and the dimming. An end panel closes as soon as the
+// stage is no longer won or lost (Undo, Set aside, a new deal), and while a
+// panel is open, the menu is shut.
+function drawOverlays() {
+  if (endOpen && game.status !== endOpen) endOpen = null;
+  const panel = openPanel();
+  if (panel) menuOpen = false;
+  Object.keys(panels).forEach((name) => {
+    panels[name].hidden = panel !== name;
+  });
+  if (panel === "lost") {
+    lostUndo.hidden = !canUndo();
+    lostAside.hidden = !canAside();
+  }
+  menuEl.hidden = !menuOpen;
+  menuBtn.setAttribute("aria-expanded", menuOpen ? "true" : "false");
+  scrim.classList.toggle("on", menuOpen || panel !== null);
+}
+
+// The look on screen: the one chosen, or else the phone's own.
+const lookOnScreen = () => look || (darkQuery.matches ? "dark" : "light");
+
+function drawSwitches() {
+  switches.sound.setAttribute("aria-checked", String(sound));
+  switches.vibration.setAttribute("aria-checked", String(vibration));
+  switches.dark.setAttribute("aria-checked", String(lookOnScreen() === "dark"));
+}
+
+function render() {
+  draw();
+  drawRing();
+  drawOverlays();
+}
+
+// ---------- times ----------
+
+// A time of section 6 in ms, read from style.css at the moment its move is
+// made, so that a value changed in the console counts at once. With "reduce
+// motion" every time is 0 (style.css), and a move whose time is 0 is not
+// made: what it would move is at its end at once.
+function ms(name) {
+  const text = rootStyle.getPropertyValue(name).trim();
+  const n = parseFloat(text);
+  if (!(n > 0)) return 0;
+  return /[^m]s$/i.test(text) ? n * 1000 : n;
+}
+
+// ---------- movements ----------
+
+// Runs a Web Animation on an element and remembers it, so that the element
+// can be stopped where it is (halt) when it is tapped, undone or set aside
+// in the middle of a move.
+function play(el, frames, options) {
+  const animation = el.animate(frames, options);
+  let mine = running.get(el);
+  if (!mine) running.set(el, (mine = new Set()));
+  mine.add(animation);
+  const forget = () => mine.delete(animation);
+  animation.finished.then(forget, forget);
+  return animation;
+}
+
+// Stops an element's own moves (not its body's).
+function halt(el) {
+  const mine = running.get(el);
+  if (mine) Array.from(mine).forEach((animation) => animation.cancel());
+}
+
+// true when an animation ran to its end, false when it was stopped; it never rejects.
+const ended = (animation) => animation.finished.then(() => true, () => false);
+
+// Where a tile shows now, in the middle of a move too.
+function shownAt(el) {
+  const matrix = /^matrix\(([^)]*)\)$/.exec(getComputedStyle(el).transform);
+  if (!matrix) return null;
+  const [a, b, , , e, f] = matrix[1].split(",").map(Number);
+  return { x: e, y: f, s: Math.hypot(a, b) };
+}
+
+// A tile about to fly: it stops where it shows now and lies above all others.
+// Its resting transform is then set without "move", so it does not slide.
+// One flying into the tray (move 2) is a tray tile already and takes no taps
+// ("to-tray"): a quick tap meant for a tile under its path goes there, so
+// quick taps all count. One flying back to the board or to the aside row is
+// free, and a tap takes it at once. Gives back where it was.
+function takeOff(el, toTray) {
+  const from = shownAt(el);
+  halt(el);
+  el.classList.remove("move", "waiting");
+  el.classList.add("fly");
+  el.classList.toggle("to-tray", toTray);
+  el.style.zIndex = "3000";
+  return from;
+}
+
+// Move 2: a tile flies from a to b in a short arc, growing a little on the
+// way and leaning toward where it goes. Its resting transform is already b.
+// It lands with "move" back on and the z-index of its place. If a later tap
+// moved its place while it flew, it lands where it was going and slides on
+// (move 3), one of three the same too; if the window's size changed, it is
+// simply at its new place. Gives true once it has landed, false when it was
+// stopped.
+function fly(el, a, b, { arc = ARC, time = ms("--t-fly"), delay = 0 } = {}) {
+  const measuredThen = measured;
+  const land = () => {
+    el.classList.remove("fly", "to-tray");
+    const rest = el.style.transform; // where the state puts it now
+    const target = transformOf(b);
+    const onward = rest !== target && measured === measuredThen;
+    if (onward) el.style.transform = target;
+    void el.offsetWidth; // the place is drawn before "move" comes back, so it does not slide there
+    el.classList.add("move");
+    if (onward) el.style.transform = rest;
+    const id = Number(el.dataset.id);
+    const now = els.get(id) === el ? placed.get(id) : null;
+    // one of three the same that has given up its places lies above the tray tiles now there, as it will burst
+    const released = el.classList.contains("leaving") && groups.some((group) => !group.holding && group.els.includes(el));
+    el.style.zIndex = String(now ? now.z : released ? 2500 : b.z);
+  };
+  if (!a || time <= 0) {
+    land();
+    return Promise.resolve(true);
+  }
+  const dir = Math.sign(b.x - a.x) || 1;
+  const cx = (a.x + b.x) / 2;
+  const cy = Math.min(a.y, b.y) - arc;
+  const frames = [];
+  for (let i = 0; i <= 10; i += 1) {
+    const e = 1 - (1 - i / 10) ** 2.1;
+    const x = (1 - e) ** 2 * a.x + 2 * (1 - e) * e * cx + e * e * b.x;
+    const y = (1 - e) ** 2 * a.y + 2 * (1 - e) * e * cy + e * e * b.y;
+    const s = a.s + (b.s - a.s) * e + GROW * Math.sin(Math.PI * e);
+    const turn = round(Math.sin(Math.PI * e) * LEAN * dir, 2);
+    frames.push({ transform: `translate(${px(x)}, ${px(y)}) scale(${round(s, 4)}) rotate(${turn}deg)` });
+  }
+  const flight = play(el, frames, { duration: time, delay, easing: "linear", fill: delay > 0 ? "backwards" : "none" });
+  return ended(flight).then((done) => {
+    if (done) land();
+    return done;
+  });
+}
+
+// Move 4: as a tile lands in the tray, its body squashes and springs back.
+function squash(el) {
+  const time = ms("--t-squash");
+  if (time > 0) {
+    bodyOf(el).animate([{ transform: "scale(1.08, .9)" }, { transform: "scale(.97, 1.03)" }, { transform: "scale(1)" }], {
+      duration: time,
+      easing: "ease-out",
+    });
+  }
+}
+
+// Move 7: a tile a tap has freed swells once, while its veil fades (style.css).
+function swell(el) {
+  const time = ms("--t-pulse");
+  if (time > 0) {
+    bodyOf(el).animate([{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], {
+      duration: time,
+      easing: "ease-out",
+    });
+  }
+}
+
+// Move 8: a covered tile, or a tile in the tray, says no: its body shakes.
+function shake(el) {
+  const time = ms("--t-shake");
+  if (time > 0) bodyOf(el).animate(SAYS_NO, { duration: time, easing: "ease-in-out" });
+}
+
+// Move 9: a tile that comes back with Undo pops in.
+function pop(el) {
+  const time = ms("--t-pop");
+  if (time > 0) {
+    bodyOf(el).animate([{ transform: "scale(.3)", opacity: 0 }, { transform: "scale(1)", opacity: 1 }], {
+      duration: time,
+      easing: "cubic-bezier(.3, 1.4, .5, 1)",
+    });
+  }
+}
+
+// Moves 12 and 13: the tray and the body of every tile in it wobble or shake.
+// The movement adds to a squash or a pop that a body may be making at the same
+// moment, instead of hiding it (a browser without "composite" ignores it).
+function trayMove(frames, time) {
+  if (time <= 0) return;
+  const options = { duration: time, easing: "ease-in-out", composite: "add" };
+  play(trayEl, frames, options);
+  game.tray.forEach((tile) => {
+    const el = els.get(tile.id);
+    if (el) bodyOf(el).animate(frames, options);
+  });
+}
+
+// Move 12: while the stage is being played and the tray holds 6 tiles, its
+// seventh place shows red (the colour fades through style.css). When that
+// comes on, the tray and its tiles wobble once, with the sound "warn" and its
+// buzz (section 9); again only after the count has changed. A game brought
+// back is simply drawn (fire is false), without a sound.
+function drawWarn(fire) {
+  const on = game.status === "playing" && game.tray.length === TRAY_SIZE - 1;
+  slotEls[TRAY_SIZE - 1].classList.toggle("warn", on);
+  if (on && !warned && fire) {
+    trayMove(WOBBLE, ms("--t-wobble"));
+    sfx("warn");
+    buzz(16);
+  }
+  warned = on;
+}
+
+// Move 13: a tile has landed as the seventh and no three are the same. The
+// red place goes back, since it shows only while the stage is being played;
+// the tray and its tiles shake, with the sound "full" and its buzz; after the
+// wait "Tray full" opens.
+function trayFull() {
+  drawWarn(true);
+  trayMove(TRAY_SHAKE, ms("--t-full"));
+  sfx("full");
+  buzz([30, 60, 30]);
+  endAfterWait("lost");
+}
+
+// A piece of paper in the confetti layer, in one of the colour classes of
+// style.css, so it takes the look's own colours.
+function paper(hue, lite, width, height) {
+  const piece = document.createElement("i");
+  piece.className = `conf c-${hue}${lite ? " lite" : ""}`;
+  piece.style.width = px(width);
+  piece.style.height = px(height);
+  fx.appendChild(piece);
+  return piece;
+}
+
+// Move 6: paper confetti flies out from just above the middle tile of three
+// the same, in the picture's colours, more of it as the step climbs.
+function confetti(mid, kind, climb) {
+  const time = ms("--t-confetti");
+  if (time <= 0) return;
+  const half = (geom.face * mid.s) / 2;
+  const cx = mid.x + half;
+  const cy = mid.y + half - SNAP_UP;
+  const hues = [HUES[kind][0], HUES[kind][1] || "gold", "face"];
+  const count = CONFETTI + 4 * Math.min(climb, 4);
+  for (let i = 0; i < count; i += 1) {
+    const hue = hues[i % 3];
+    const piece = paper(hue, i % 2 === 1 && LIGHTER.has(hue), 4 + Math.random() * 4, 6 + Math.random() * 5);
+    const a = Math.random() * Math.PI * 2;
+    const d = 28 + Math.random() * 48;
+    const x1 = cx + Math.cos(a) * d;
+    const y1 = cy + Math.sin(a) * d - 16;
+    const x2 = x1 + Math.cos(a) * 10;
+    const y2 = y1 + 30 + Math.random() * 24;
+    const r = (Math.random() * 2 - 1) * 560;
+    const flight = piece.animate(
+      [
+        { transform: `translate(${px(cx)}, ${px(cy)}) rotate(0deg) scale(.5)`, opacity: 1 },
+        { transform: `translate(${px(x1)}, ${px(y1)}) rotate(${round(r * 0.6, 1)}deg) scale(1)`, opacity: 1, offset: 0.42 },
+        { transform: `translate(${px(x2)}, ${px(y2)}) rotate(${round(r, 1)}deg) scale(.85)`, opacity: 0 },
+      ],
+      { duration: time + Math.random() * CONFETTI_MORE, easing: "cubic-bezier(.2, .7, .35, 1)", fill: "forwards" },
+    );
+    ended(flight).then(() => piece.remove());
+  }
+}
+
+// Move 14: paper rains down over the whole column; it falls behind the
+// dimming once "Stage cleared" opens.
+function rain() {
+  const time = ms("--t-rain");
+  if (time <= 0) return;
+  const late = ms("--t-rain-wait");
+  const width = fx.clientWidth;
+  const bottom = fx.clientHeight + RAIN_BELOW;
+  for (let i = 0; i < RAIN; i += 1) {
+    const hue = RAIN_HUES[i % RAIN_HUES.length];
+    const piece = paper(hue, i % 2 === 1 && RAIN_LIGHTER.has(hue), 5 + Math.random() * 4, 7 + Math.random() * 6);
+    const x = Math.random() * width;
+    const y = -24 - Math.random() * 60;
+    const drift = (Math.random() * 2 - 1) * 70;
+    const turn = (Math.random() * 2 - 1) * 900;
+    const fall = piece.animate(
+      [
+        { transform: `translate(${px(x)}, ${px(y)}) rotate(0deg) scaleX(1)` },
+        { transform: `translate(${px(x + drift / 2)}, ${px(y + RAIN_FALL)}) rotate(${round(turn / 2, 1)}deg) scaleX(-1)`, offset: 0.5 },
+        { transform: `translate(${px(x + drift)}, ${px(bottom)}) rotate(${round(turn, 1)}deg) scaleX(1)` },
+      ],
+      {
+        duration: time + Math.random() * RAIN_MORE,
+        delay: Math.random() * late,
+        easing: "cubic-bezier(.3, .3, .6, 1)",
+        fill: "backwards",
+      },
+    );
+    ended(fall).then(() => piece.remove());
+  }
+}
+
+// Move 5: the tile that makes three has landed. The three snap together over
+// the middle one's place, then burst as the confetti flies (6); then the tray
+// closes up (3), the check for one place left is made (12), and when the
+// board is empty the stage is cleared (14). Undo or a new deal in the
+// meantime stops all of it (discard).
+async function burst(group) {
+  group.bursting = true;
+  const now = performance.now();
+  step = now - lastMatch < CLIMB ? step + 1 : 0;
+  lastMatch = now;
+  const climb = step; // this match's own step: another match may land before its confetti flies
+  sfx("match", climb); // the climbing chime at this step, besides "land" (section 9)
+  buzz([12, 30, 12]);
+  const mid = trayPlace(group.slots[Math.floor(group.slots.length / 2)]);
+  const snapped = transformOf(around(mid, SNAP, SNAP_UP));
+  const starts = group.els.map((el) => getComputedStyle(el).transform);
+  group.els.forEach((el) => {
+    halt(el);
+    el.classList.remove("move");
+    el.style.zIndex = "2500";
+  });
+  const snap = ms("--t-snap");
+  if (snap > 0) {
+    const done = await Promise.all(
+      group.els.map((el, i) =>
+        ended(play(el, [{ transform: starts[i] }, { transform: snapped }], { duration: snap, easing: "cubic-bezier(.55, 0, .8, .3)", fill: "forwards" })),
+      ),
+    );
+    if (group.dead || done.includes(false)) return;
+  } else {
+    group.els.forEach((el) => {
+      el.style.transform = snapped;
+    });
+  }
+  confetti(mid, group.kind, climb);
+  const time = ms("--t-burst");
+  if (time > 0) {
+    const gone = transformOf(around(mid, BURST, BURST_UP));
+    const done = await Promise.all(
+      group.els.map((el) =>
+        ended(play(el, [{ transform: snapped, opacity: 1 }, { transform: gone, opacity: 0 }], { duration: time, easing: "ease-out", fill: "forwards" })),
+      ),
+    );
+    if (group.dead || done.includes(false)) return;
+  }
+  if (group.dead) return;
+  group.els.forEach((el) => el.remove());
+  groups.splice(groups.indexOf(group), 1);
+  draw(); // the tray closes up
+  drawWarn(true);
+  if (group.winning && game.status === "won") celebrate();
+}
+
+// Three the same that will not burst after all: Undo took their tap back, or
+// a new deal came. They go at once.
+function discard(group) {
+  group.dead = true;
+  group.els.forEach((el) => {
+    halt(el);
+    el.remove();
+  });
+  const i = groups.indexOf(group);
+  if (i >= 0) groups.splice(i, 1);
+}
+
+// Move 14: the last three have burst and the board is empty. The sound "win"
+// and its buzz come with reduced motion too, without the rain.
+function celebrate() {
+  sfx("win");
+  buzz([20, 40, 20, 40, 60]);
+  rain();
+  endAfterWait("won");
+}
+
+// Moves 13 and 14: an end panel opens after a short wait, but only if the
+// game is still as it was then: a helper or a new deal keeps it shut.
+function endAfterWait(kind) {
+  const state = game;
+  const open = () => {
+    if (game === state && game.status === kind) openEnd(kind);
+  };
+  const wait = ms("--t-end-wait");
+  if (wait > 0) setTimeout(open, wait);
+  else open();
+}
+
+function openEnd(kind) {
+  endOpen = kind;
+  drawOverlays();
+  rise(panels[kind]);
+  if (kind === "won") popStars();
+}
+
+// Move 15: a panel rises into its place while the dimming fades in (style.css).
+function rise(panel) {
+  const time = ms("--t-panel");
+  if (time > 0) {
+    panel.animate([{ transform: "translateY(18px) scale(.94)", opacity: 0 }, { transform: "none", opacity: 1 }], {
+      duration: time,
+      easing: "cubic-bezier(.3, 1.3, .5, 1)",
+    });
+  }
+}
+
+// Move 14: as "Stage cleared" opens, its three stars pop in one after another,
+// each with its note, "star" 0, 1 and 2 (section 9), while the panel still
+// shows. With reduced motion the stars are simply there, and their notes go
+// with their pop-in.
+function popStars() {
+  const time = ms("--t-star");
+  if (time <= 0) return;
+  const wait = ms("--t-star-wait");
+  const gap = ms("--t-star-step");
+  const state = game;
+  starEls.forEach((star, i) => {
+    star.animate(
+      [
+        { transform: "scale(0) rotate(-40deg)", opacity: 0 },
+        { transform: "scale(1.25) rotate(8deg)", opacity: 1, offset: 0.7 },
+        { transform: "scale(1) rotate(0deg)", opacity: 1 },
+      ],
+      { duration: time, delay: wait + i * gap, easing: "ease-out", fill: "backwards" },
+    );
+    setTimeout(() => {
+      if (game === state && endOpen === "won") sfx("star", i);
+    }, wait + i * gap);
+  });
+}
+
+// Move 16: the menu grows from its top right while the dimming fades in.
+function grow(el) {
+  const time = ms("--t-menu");
+  if (time > 0) {
+    el.animate([{ transform: "scale(.9)", opacity: 0 }, { transform: "none", opacity: 1 }], {
+      duration: time,
+      easing: "cubic-bezier(.3, 1.2, .5, 1)",
+    });
+  }
+}
+
+// Move 11: a board tile flips over: its body turns away, its picture and name
+// are swapped, and it turns back.
+function flip(el, id, kind, time, back, delay) {
+  const body = bodyOf(el);
+  const away = body.animate([{ transform: "rotateY(0deg)" }, { transform: "rotateY(90deg)" }], {
+    duration: time,
+    delay,
+    easing: "ease-in",
+    fill: "forwards",
+  });
+  ended(away).then(() => {
+    if (flipping.get(id) === el) flipping.delete(id);
+    setKind(el, kind);
+    if (back > 0) {
+      body.animate([{ transform: "rotateY(-90deg)" }, { transform: "rotateY(0deg)" }], {
+        duration: back,
+        easing: "cubic-bezier(.3, 1.3, .5, 1)",
+      });
+    }
+    away.cancel();
+  });
+}
+
+// Move 1: a new board. Every tile, lowest layer first, then row by row from
+// the top, then from the left, drops into its place while it appears. Taps
+// count during the deal. A tile still waiting for its drop is unseen, 30 px
+// above its place, so until its drop starts it takes no taps ("waiting"):
+// a tap there goes to the tile the player sees. The sound "deal" comes with
+// every new deal, with reduced motion too.
+function dealIn() {
+  sfx("deal");
+  const time = ms("--t-deal");
+  if (time <= 0) return;
+  const order = game.board.slice().sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
+  const wait = ms("--t-deal-wait");
+  const gap = Math.min(ms("--t-deal-step"), ms("--t-deal-all") / Math.max(1, order.length));
+  order.forEach((tile, i) => {
+    const el = els.get(tile.id);
+    const p = placed.get(tile.id);
+    const delay = wait + i * gap;
+    play(el, [{ transform: transformOf({ x: p.x, y: p.y - DROP, s: p.s }), opacity: 0 }, { transform: p.transform, opacity: 1 }], {
+      duration: time,
+      delay,
+      easing: "cubic-bezier(.3, 1.3, .5, 1)",
+      fill: "backwards",
+    });
+    if (delay > 0) {
+      el.classList.add("waiting");
+      setTimeout(() => el.classList.remove("waiting"), delay);
+    }
+  });
+}
+
+// ---------- keeping ----------
+
+// Keeps what the player has reached and chosen on the phone (section 8). It
+// runs after every change of the state, once the change is drawn, and after
+// every use of a switch, so a reload, a call or a closed browser loses
+// nothing. A storage that is missing or full changes nothing on the screen.
+function keep() {
+  save(storage, { reached, game, look, sound, vibration });
+}
+
+// ---------- playing ----------
+
+// While the menu or a panel is open, the tiles and the helpers wait. The
+// dimming already keeps a finger off them; this keeps the keyboard off too.
+const waiting = () => menuOpen || openPanel() !== null;
+
+// A tap on a tile. The state changes at once and is drawn at once; the
+// flight only follows it (moves 2 to 5, 7, 12 and 13). A covered tile, a tile
+// in the tray, or a stage that is over changes nothing. The sounds and buzzes
+// of section 9 come at the tap ("lift") and at the landing ("land", and
+// "match" for three the same).
+function onTile(el) {
+  if (waiting()) return;
+  const id = Number(el.dataset.id);
+  const before = game;
+  const next = tap(before, id);
+  if (next === before) {
+    // Move 8, with the sound "blocked".
+    const covered = before.board.some((t) => t.id === id) && !freeTiles(before.board).some((t) => t.id === id);
+    if (covered || before.tray.some((t) => t.id === id)) {
+      shake(el);
+      sfx("blocked");
+    }
+    return;
+  }
+  const tile = before.board.find((t) => t.id === id) || before.aside.find((t) => t.id === id);
+  const freeBefore = new Set(freeTiles(before.board).map((t) => t.id));
+  const from = takeOff(el, true);
+
+  // Where it lands, and whether it makes three, come from the state before
+  // the tap and after it (section 3). Three the same keep their tray places,
+  // and leave the drawing of the state, until they have burst.
+  let group = null;
+  let to = null;
+  if (!next.tray.some((t) => t.id === id)) {
+    const trayWith = before.tray.slice();
+    trayWith.splice(landingIndex(before.tray, tile.kind), 0, tile);
+    const slots = traySlots(trayWith);
+    const stays = new Set(next.tray.map((t) => t.id));
+    const three = trayWith.filter((t) => !stays.has(t.id));
+    group = {
+      kind: tile.kind,
+      els: three.map((t) => (t.id === id ? el : els.get(t.id))),
+      slots: three.map((t) => slots[trayWith.indexOf(t)]),
+      holding: true,
+      bursting: false,
+      dead: false,
+      winning: next.status === "won",
+    };
+    three.forEach((t) => {
+      els.delete(t.id);
+      placed.delete(t.id);
+    });
+    groups.push(group);
+    // The two already in the tray take the places the three now hold: where
+    // they were, unless an older three gave its places up just now; then they
+    // slide there (one still flying slides on when it lands).
+    group.els.forEach((member, k) => {
+      member.classList.add("leaving"); // one of three on their way out (land() reads it)
+      member.tabIndex = -1; // no longer a tile to play: out of the keyboard's way until it is gone
+      member.setAttribute("aria-disabled", "true");
+      if (member === el) return;
+      const p = trayPlace(group.slots[k]);
+      member.style.transform = transformOf(p);
+      if (!member.classList.contains("fly")) member.style.zIndex = String(p.z);
+    });
+    to = trayPlace(slots[trayWith.indexOf(tile)]);
+    el.style.transform = transformOf(to);
+  }
+
+  game = next;
+  ringId = null; // the ring goes at the first tap that moves a tile
+  if (game.status === "won") reached = Math.max(reached, game.stage + 1);
+  sfx("lift");
+  buzz(8);
+  render();
+  freeTiles(game.board).forEach((t) => {
+    if (!freeBefore.has(t.id)) swell(els.get(t.id)); // move 7
+  });
+  fly(el, from, to || placed.get(id)).then((landed) => {
+    if (!landed) return;
+    squash(el);
+    sfx("land");
+    if (group) {
+      burst(group);
+    } else {
+      drawWarn(true);
+      if (next.status === "lost" && game === next) trayFull();
+    }
+  });
+  keep();
+}
+
+// Move 9: Undo, from the helper row or from "Tray full", with the sound "undo"
+// and its buzz. The last tapped tile flies back in a low arc to its board or
+// set-aside place, with no landing. If that tap had made three, the three
+// come back at once as new tiles, at the tray places they had right after it,
+// each popping in. A helper that cannot act sounds "blocked" (section 9).
+function onUndo() {
+  const before = game;
+  const next = undo(before);
+  if (next === before) {
+    sfx("blocked");
+    return;
+  }
+  const out = new Set([...before.board, ...before.aside].map((t) => t.id));
+  const tile = [...next.board, ...next.aside].find((t) => !out.has(t.id));
+  let el = els.get(tile.id);
+  let from = null;
+  if (el) {
+    from = takeOff(el, false);
+  } else {
+    groups.filter((group) => group.els.some((member) => Number(member.dataset.id) === tile.id)).forEach(discard);
+    const trayWith = next.tray.slice();
+    trayWith.splice(landingIndex(next.tray, tile.kind), 0, tile);
+    const slots = traySlots(trayWith);
+    const stayed = new Set(before.tray.map((t) => t.id));
+    trayWith.forEach((t, i) => {
+      if (stayed.has(t.id)) return;
+      const back = makeTile(t);
+      setKind(back, t.kind);
+      setPlace(back, t.id, trayPlace(slots[i]));
+      layer.appendChild(back);
+      pop(back);
+    });
+    void layer.offsetWidth; // their places are drawn before the two that stay slide on, if they must
+    el = els.get(tile.id);
+    from = placed.get(tile.id);
+    takeOff(el, false);
+  }
+  game = next;
+  sfx("undo");
+  buzz(10);
+  render();
+  drawWarn(true);
+  fly(el, from, placed.get(tile.id), { arc: ARC_LOW });
+  keep();
+}
+
+// Move 10: Set aside, from the helper row or from "Tray full", with the sound
+// "aside" and its buzz. The first three tray tiles (or fewer) fly in a low
+// arc to the set-aside places, one after another; the rest of the tray slides
+// left, and the dashed outline fades in.
+function onAside() {
+  const before = game;
+  const next = setAside(before);
+  if (next === before) {
+    sfx("blocked");
+    return;
+  }
+  const had = new Set(before.aside.map((t) => t.id));
+  const moved = next.aside.filter((t) => !had.has(t.id));
+  const starts = moved.map((t) => takeOff(els.get(t.id), false));
+  game = next;
+  sfx("aside");
+  buzz(10);
+  render();
+  drawWarn(true);
+  const time = ms("--t-fly-aside");
+  const gap = ms("--t-aside-step");
+  moved.forEach((t, j) => {
+    fly(els.get(t.id), starts[j], placed.get(t.id), { arc: ARC_LOW, time, delay: j * gap });
+  });
+  keep();
+}
+
+// Move 11: Shuffle, with the sound "shuffle" and its buzz. Every board tile
+// flips over and comes back with its new picture, the flip spreading out from
+// the middle of the board; tiles in the tray and set aside stay as they are.
+function onShuffle() {
+  const before = game;
+  const next = shuffle(before, makeRandom(newSeed()));
+  if (next === before) {
+    sfx("blocked");
+    return;
+  }
+  const time = ms("--t-flip");
+  game = next;
+  sfx("shuffle");
+  buzz(12);
+  if (time > 0) next.board.forEach((t) => flipping.set(t.id, els.get(t.id)));
+  render();
+  drawWarn(true);
+  if (time > 0) {
+    const back = ms("--t-flip-back");
+    const spread = ms("--t-flip-spread");
+    const half = geom.face / 2;
+    next.board.forEach((t) => {
+      const p = placed.get(t.id);
+      const delay = Math.hypot(p.x + half - geom.middle.x, p.y + half - geom.middle.y) * spread;
+      flip(els.get(t.id), t.id, t.kind, time, back, delay);
+    });
+  }
+  keep();
+}
+
+// A new deal: whatever still moves stops, and the confetti goes.
+function clearAll() {
+  groups.slice().forEach(discard);
+  els.forEach((el) => {
+    halt(el);
+    el.remove();
+  });
+  els.clear();
+  placed.clear();
+  traySlotOf.clear();
+  flipping.clear();
+  fx.textContent = "";
+  endOpen = null;
+  warned = false;
+  step = 0;
+  lastMatch = -Infinity;
+}
+
+// Deals a stage with a new seed, draws it and keeps it (move 1). At the first
+// start, How to play rises with it, and the ring shows the first tile of the
+// deal's solution: newGame keeps no solution, so the stage is dealt again
+// with the same seed.
+function start(stageNumber, firstStart) {
+  const stage = stageFor(stageNumber);
+  const slots = slotsFromBlocks(stage.blocks);
+  const seed = newSeed();
+  game = newGame(stageNumber, seed, stage);
+  extent = extentOf(slots);
+  clearAll();
+  menuOpen = false;
+  howtoOpen = firstStart;
+  ringId = firstStart ? deal(slots, stage.kinds, stage.maxLoad, makeRandom(seed)).solution[0] : null;
+  measure();
+  render();
+  drawWarn(false);
+  dealIn(); // with the sound "deal"
+  if (firstStart) rise(panels.howto);
+  keep();
+}
+
+// Brings back the game the phone kept, as it was: the same tiles in the same
+// places, the same tray, the same helpers left (section 8). It is simply
+// drawn, without moves; a game kept as won or lost opens its end panel at once.
+function bringBack(state) {
+  game = state;
+  extent = extentOf(slotsFromBlocks(stageFor(state.stage).blocks));
+  endOpen = state.status === "won" || state.status === "lost" ? state.status : null;
+  measure();
+  render();
+  drawWarn(false);
+}
+
+// ---------- input ----------
+
+// Sound wakes inside a touch (section 9): an iPhone starts sound only inside
+// one, and a phone counts a touch as the player's first only when the finger
+// lifts. In the capture phase on the document, this comes before anything the
+// touch itself does.
+document.addEventListener("pointerdown", () => wake(), { capture: true });
+document.addEventListener("pointerup", () => wake(), { capture: true });
+
+// Touch (section 6): a tile acts on pointerdown, and also on a click whose
+// detail is 0, which is Enter or Space on a focused tile.
+layer.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  const el = event.target.closest(".tile");
+  if (!el) return;
+  event.preventDefault();
+  onTile(el);
+});
+layer.addEventListener("click", (event) => {
+  if (event.detail !== 0) return; // a click from a finger or the mouse: its pointerdown has counted
+  const el = event.target.closest(".tile");
+  if (el) onTile(el);
+});
+
+// The helpers act on click, and look pressed from pointerdown until let go.
+helperEls.undo.addEventListener("click", () => {
+  if (!waiting()) onUndo();
+});
+helperEls.aside.addEventListener("click", () => {
+  if (!waiting()) onAside();
+});
+helperEls.shuffle.addEventListener("click", () => {
+  if (!waiting()) onShuffle();
+});
+Object.values(helperEls).forEach((button) => {
+  button.addEventListener("pointerdown", () => {
+    if (!button.disabled) button.classList.add("press");
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((type) => {
+    button.addEventListener(type, () => button.classList.remove("press"));
+  });
+});
+
+// The panels' buttons, each with the sound "button" (section 9). Undo and Set
+// aside on "Tray full" then make their own sound too, as the helpers do.
+byId("pPlay").addEventListener("click", () => {
+  sfx("button");
+  howtoOpen = false;
+  drawOverlays();
+});
+byId("pNext").addEventListener("click", () => {
+  sfx("button");
+  start(game.stage + 1, false);
+});
+byId("pRetry").addEventListener("click", () => {
+  sfx("button");
+  start(game.stage, false);
+});
+lostUndo.addEventListener("click", () => {
+  sfx("button");
+  onUndo();
+});
+lostAside.addEventListener("click", () => {
+  sfx("button");
+  onAside();
+});
+
+// The menu: its button opens and shuts it, with the sound "button". While the
+// menu is open the dimming lies over the button too, so a finger shuts the
+// menu with a tap on the dimming, there or anywhere beside the menu, without
+// a sound; only the keyboard reaches the button then. The dimming does
+// nothing while a panel is open. Every row of the menu sounds "button" too.
+menuBtn.addEventListener("click", () => {
+  if (openPanel()) return;
+  sfx("button");
+  menuOpen = !menuOpen;
+  drawOverlays();
+  if (menuOpen) grow(menuEl);
+});
+scrim.addEventListener("click", () => {
+  if (openPanel() || !menuOpen) return;
+  menuOpen = false;
+  drawOverlays();
+});
+byId("mRestart").addEventListener("click", () => {
+  sfx("button");
+  start(game.stage, false);
+});
+
+// "How to play" and "Add to home screen" open their lines below their row.
+[["mHowto", "howtoLines"], ["mHome", "homeLines"]].forEach(([rowId, listId]) => {
+  const row = byId(rowId);
+  const list = byId(listId);
+  row.addEventListener("click", () => {
+    sfx("button");
+    list.hidden = !list.hidden;
+    row.setAttribute("aria-expanded", String(!list.hidden));
+  });
+});
+
+// The switches, each kept on the phone at once, each with the sound "button".
+// Sound and Vibration are handed to sound.js at once, so that a switch turned
+// off stops its sounds or buzzes from that moment (section 9). The switch
+// Sound plays its "button" before it changes, so turning sound off clicks and
+// turning it on is silent; turning Vibration on buzzes 20 ms once, as a
+// sample. Dark look sets the look on <html>, and both theme-color tags take
+// the table colour of the look now on screen, read from --table (section 7).
+switches.sound.addEventListener("click", () => {
+  sfx("button");
+  sound = !sound;
+  setSwitches(sound, vibration);
+  drawSwitches();
+  keep();
+});
+switches.vibration.addEventListener("click", () => {
+  sfx("button");
+  vibration = !vibration;
+  setSwitches(sound, vibration);
+  if (vibration) buzz(20);
+  drawSwitches();
+  keep();
+});
+// Move 22: when the look changes, the page, the tray and its places fade to it
+// (style.css); buttons and the menu change at once, so for two frames the
+// class "relook" holds back the helpers' and the other switches' own fades.
+// The pictures follow: a run makes them in the new look, first as SVG images,
+// which the tiles take as soon as they have loaded, then as bitmaps (section 7).
+function relook() {
+  root.classList.add("relook");
+  requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("relook")));
+}
+switches.dark.addEventListener("click", () => {
+  sfx("button");
+  look = lookOnScreen() === "dark" ? "light" : "dark";
+  relook();
+  root.setAttribute("data-look", look);
+  const table = getComputedStyle(root).getPropertyValue("--table").trim();
+  themeTags.forEach((tag) => tag.setAttribute("content", table));
+  makePictures(true);
+  drawSwitches();
+  keep();
+});
+// While no look is chosen, the switch and the pictures follow the phone's own
+// setting.
+const phoneLook = () => {
+  if (!look) {
+    relook();
+    makePictures(true);
+  }
+  drawSwitches();
+};
+if (darkQuery.addEventListener) darkQuery.addEventListener("change", phoneLook);
+else if (darkQuery.addListener) darkQuery.addListener(phoneLook);
+
+// When the window's size changes, everything is measured again and every tile
+// is placed again at once, without moving: a flight or a drop that is still
+// running ends now (a flight's landing still counts), and the tile shows at
+// its new place. Three the same whose last tile is still flying are placed
+// again too, at the places they hold, so they snap and burst in the new tray;
+// three that already snap or burst finish where they are.
+window.addEventListener("resize", () => {
+  const notYet = groups.filter((group) => !group.bursting);
+  [...els.values(), ...notYet.flatMap((group) => group.els)].forEach((el) => {
+    const mine = running.get(el);
+    if (mine) Array.from(mine).forEach((animation) => animation.finish());
+    el.classList.remove("waiting");
+  });
+  measure();
+  notYet.forEach((group) => {
+    group.els.forEach((el, k) => {
+      el.classList.remove("move");
+      el.style.transform = transformOf(trayPlace(group.slots[k]));
+    });
+  });
+  els.forEach((el) => el.classList.remove("move"));
+  render();
+  void layer.offsetWidth;
+  els.forEach((el) => {
+    if (!el.classList.contains("fly")) el.classList.add("move");
+  });
+});
+
+fillWords();
+drawSwitches();
+// At the start the game in progress comes back; else the highest stage
+// reached is dealt, and How to play opens by itself when that is stage 1, as
+// at the very first start (section 8).
+if (saved.game) bringBack(saved.game);
+else start(reached, reached === 1);
+// At the start nothing fades or slides: the class "boot" on <html> holds every
+// transition back until the first stage has been drawn (section 6).
+requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("boot")));
+
+// Playing without internet (section 8): the worker sw.js keeps every file of
+// the game and answers from them first. It is registered at its relative
+// address, so that it serves only the game's own folder, and only where the
+// browser has workers. A registration that fails, now or later, is caught:
+// the game still plays, only not offline, and the console stays empty.
+try {
+  if (navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
+} catch (error) {
+  // a browser that refuses workers here: nothing to keep
+}

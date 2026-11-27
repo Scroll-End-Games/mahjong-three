@@ -1,0 +1,451 @@
+/* Mahjong Three: the look, Paper cut in light and dark (design-v1_5.md, sections 6 and 7).
+   Every colour and shadow comes from the variables below, and so does every time of a move.
+   The light values sit on :root; the dark values come twice, in two blocks that are the same:
+   for a phone in dark mode (unless the player chose light), and for the player's choice "dark". */
+
+:root {
+  --table: #E6ECF2;
+  --face: #FFFFFF;
+  --face-hi: #FFFFFF;
+  --face-lo: #FAFBFC;
+  --edge-hi: #D7DEE5;
+  --edge: #B8C4D0;
+  --edge-lo: #939FAB;
+  --drop: rgba(31, 41, 51, 0.22);
+  --veil: rgba(31, 41, 51, 0.28);
+  --ink: #1F2933;
+  --soft: #4A5767;
+  --ink-28: rgba(31, 41, 51, 0.28);
+  --ink-11: rgba(31, 41, 51, 0.11);
+  --track: #D6DEE7;
+  --fill: #D64545;
+  --tray: #D4DCE5;
+  --slot: #C3CEDA;
+  --warn-slot: #CDB6BC;
+  --warn-ring: rgba(214, 69, 69, 0.75);
+  --btn: #FFFFFF;
+  --btn-edge: #23845A;
+  --btn-ink: #1F2933;
+  --icon: #23845A;
+  --badge: #F5BA14;
+  --badge-ink: #1F2933;
+  --badge-65: #896706;
+  --badge-72: #9E7709;
+  --badge-78: #B0850B;
+  --panel: #FFFFFF;
+  --scrim: rgba(31, 41, 51, 0.35);
+  --conf-black: #27323D;
+  --pic-red: #D64545;
+  --pic-red-deep: #842727;
+  --pic-red-lite: #F09D97;
+  --pic-blue: #2F6FDB;
+  --pic-blue-deep: #194287;
+  --pic-blue-lite: #8CB2EF;
+  --pic-yellow: #C99700;
+  --pic-yellow-deep: #7C5C00;
+  --pic-yellow-lite: #E2C68E;
+  --pic-green: #2E9E6A;
+  --pic-green-deep: #18603F;
+  --pic-green-lite: #95CAAB;
+  --pic-black: #1F2933;
+  --pic-black-deep: #11181F;
+  --pic-black-lite: #565E67;
+  --shine: rgba(255, 255, 255, 0.6);
+  --shade: rgba(16, 24, 32, 0.16);
+  color-scheme: light;
+
+  /* the same in both looks */
+  --tray-inset: inset 0 2px 4px rgba(0, 0, 0, 0.1);
+  --menu-shadow: 0 14px 34px rgba(0, 0, 0, 0.28);
+  --panel-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+  --knob-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+
+  /* the times of the moves (section 6), the same in both looks; app.js reads them at every move,
+     so a value changed in the console counts at once, and a move whose time is 0 is not made */
+  --t-deal: 300ms;
+  --t-deal-wait: 120ms;
+  --t-deal-step: 16ms;
+  --t-deal-all: 900ms;
+  --t-fly: 300ms;
+  --t-slide: 220ms;
+  --t-squash: 190ms;
+  --t-snap: 130ms;
+  --t-burst: 170ms;
+  --t-confetti: 700ms;
+  --t-veil: 280ms;
+  --t-pulse: 380ms;
+  --t-shake: 260ms;
+  --t-pop: 240ms;
+  --t-fly-aside: 320ms;
+  --t-aside-step: 70ms;
+  --t-fade: 250ms;
+  --t-flip: 150ms;
+  --t-flip-back: 190ms;
+  --t-flip-spread: 0.9ms;
+  --t-place: 300ms;
+  --t-wobble: 480ms;
+  --t-full: 380ms;
+  --t-end-wait: 520ms;
+  --t-rain: 1700ms;
+  --t-rain-wait: 450ms;
+  --t-star: 360ms;
+  --t-star-wait: 200ms;
+  --t-star-step: 150ms;
+  --t-panel: 280ms;
+  --t-menu: 180ms;
+  --t-ring: 1800ms;
+  --t-line: 450ms;
+  --t-press: 80ms;
+  --t-switch: 200ms;
+  --t-look: 350ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-look="light"]) {
+    --table: #161E26;
+    --face: #CED5DC;
+    --face-hi: #E9ECEF;
+    --face-lo: #C9D1D8;
+    --edge-hi: #A9B2BC;
+    --edge: #8C97A3;
+    --edge-lo: #9CA6B1;
+    --drop: rgba(0, 0, 0, 0.5);
+    --veil: rgba(8, 14, 19, 0.33);
+    --ink: #D8DEE5;
+    --soft: #939EAA;
+    --ink-28: rgba(216, 222, 229, 0.28);
+    --ink-11: rgba(216, 222, 229, 0.11);
+    --track: #0A1219;
+    --fill: #E1514E;
+    --tray: #0A1219;
+    --slot: #222B35;
+    --warn-slot: #47363C;
+    --warn-ring: rgba(225, 81, 78, 0.75);
+    --btn: #343A38;
+    --btn-edge: #23845A;
+    --btn-ink: #D8DEE5;
+    --icon: #4EBD87;
+    --badge: #F2BD2E;
+    --badge-ink: #161E26;
+    --badge-65: #876815;
+    --badge-72: #9C791A;
+    --badge-78: #AE871E;
+    --panel: #222B35;
+    --scrim: rgba(5, 8, 11, 0.6);
+    --conf-black: #2C353E;
+    --pic-red: #B02F31;
+    --pic-red-deep: #6C191A;
+    --pic-red-lite: #DB918B;
+    --pic-blue: #1A5BC5;
+    --pic-blue-deep: #0C3579;
+    --pic-blue-lite: #82A6E3;
+    --pic-yellow: #A37A00;
+    --pic-yellow-deep: #634900;
+    --pic-yellow-lite: #CCB586;
+    --pic-green: #078253;
+    --pic-green-deep: #024E30;
+    --pic-green-lite: #88BA9D;
+    --pic-black: #161E26;
+    --pic-black-deep: #0B1116;
+    --pic-black-lite: #4E555C;
+    --shine: rgba(255, 255, 255, 0.42);
+    --shade: rgba(0, 0, 0, 0.2);
+    color-scheme: dark;
+  }
+}
+
+:root[data-look="dark"] {
+    --table: #161E26;
+    --face: #CED5DC;
+    --face-hi: #E9ECEF;
+    --face-lo: #C9D1D8;
+    --edge-hi: #A9B2BC;
+    --edge: #8C97A3;
+    --edge-lo: #9CA6B1;
+    --drop: rgba(0, 0, 0, 0.5);
+    --veil: rgba(8, 14, 19, 0.33);
+    --ink: #D8DEE5;
+    --soft: #939EAA;
+    --ink-28: rgba(216, 222, 229, 0.28);
+    --ink-11: rgba(216, 222, 229, 0.11);
+    --track: #0A1219;
+    --fill: #E1514E;
+    --tray: #0A1219;
+    --slot: #222B35;
+    --warn-slot: #47363C;
+    --warn-ring: rgba(225, 81, 78, 0.75);
+    --btn: #343A38;
+    --btn-edge: #23845A;
+    --btn-ink: #D8DEE5;
+    --icon: #4EBD87;
+    --badge: #F2BD2E;
+    --badge-ink: #161E26;
+    --badge-65: #876815;
+    --badge-72: #9C791A;
+    --badge-78: #AE871E;
+    --panel: #222B35;
+    --scrim: rgba(5, 8, 11, 0.6);
+    --conf-black: #2C353E;
+    --pic-red: #B02F31;
+    --pic-red-deep: #6C191A;
+    --pic-red-lite: #DB918B;
+    --pic-blue: #1A5BC5;
+    --pic-blue-deep: #0C3579;
+    --pic-blue-lite: #82A6E3;
+    --pic-yellow: #A37A00;
+    --pic-yellow-deep: #634900;
+    --pic-yellow-lite: #CCB586;
+    --pic-green: #078253;
+    --pic-green-deep: #024E30;
+    --pic-green-lite: #88BA9D;
+    --pic-black: #161E26;
+    --pic-black-deep: #0B1116;
+    --pic-black-lite: #4E555C;
+    --shine: rgba(255, 255, 255, 0.42);
+    --shade: rgba(0, 0, 0, 0.2);
+    color-scheme: dark;
+}
+
+/* With the phone's "reduce motion" setting on, every move is instant: nothing travels, shakes or swells,
+   and no confetti falls (section 6). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-deal: 0ms;
+    --t-deal-wait: 0ms;
+    --t-deal-step: 0ms;
+    --t-deal-all: 0ms;
+    --t-fly: 0ms;
+    --t-slide: 0ms;
+    --t-squash: 0ms;
+    --t-snap: 0ms;
+    --t-burst: 0ms;
+    --t-confetti: 0ms;
+    --t-veil: 0ms;
+    --t-pulse: 0ms;
+    --t-shake: 0ms;
+    --t-pop: 0ms;
+    --t-fly-aside: 0ms;
+    --t-aside-step: 0ms;
+    --t-fade: 0ms;
+    --t-flip: 0ms;
+    --t-flip-back: 0ms;
+    --t-flip-spread: 0ms;
+    --t-place: 0ms;
+    --t-wobble: 0ms;
+    --t-full: 0ms;
+    --t-end-wait: 0ms;
+    --t-rain: 0ms;
+    --t-rain-wait: 0ms;
+    --t-star: 0ms;
+    --t-star-wait: 0ms;
+    --t-star-step: 0ms;
+    --t-panel: 0ms;
+    --t-menu: 0ms;
+    --t-ring: 0ms;
+    --t-line: 0ms;
+    --t-press: 0ms;
+    --t-switch: 0ms;
+    --t-look: 0ms;
+  }
+}
+
+/* At the start nothing fades or slides: index.html writes <html class="boot">, and app.js takes the class
+   off two animation frames after the first stage is drawn. */
+.boot, .boot * { transition: none !important; }
+
+/* When the look changes (move 22), buttons and the menu take its colours at once: app.js sets "relook" on <html>
+   for two frames, which holds back the helpers' and the switches Sound and Vibration's own transitions. */
+.relook .helper, .relook #swSound .sw, .relook #swVibration .sw { transition: none !important; }
+
+/* ---------- the page: one column that never scrolls (section 6) ---------- */
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { height: 100%; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+body {
+  position: fixed; inset: 0; margin: 0; overflow: hidden; overscroll-behavior: none;
+  padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  background: var(--table); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; font-size: 16px; line-height: 1.5;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  /* move 22: when the look changes, the page's background and text colour fade to it */
+  transition: background-color var(--t-look) ease, color var(--t-look) ease;
+}
+
+button { font-family: inherit; color: inherit; -webkit-appearance: none; appearance: none; }
+
+[hidden] { display: none !important; }
+
+:focus-visible { outline: 2px solid var(--icon); outline-offset: 2px; }
+
+/* header 48, 8, board (the rest), aside row 62, 4, tray 64, 10, helpers 56, then 15 or the safe area */
+.game {
+  position: relative; display: flex; flex-direction: column; width: 100%; max-width: 480px; height: 100%; height: 100dvh; margin: 0 auto;
+  padding-top: env(safe-area-inset-top); padding-bottom: max(15px, env(safe-area-inset-bottom));
+}
+
+/* ---------- the header: stage number, menu button, and the line that fills as the board is cleared ---------- */
+
+.hdr { position: relative; flex: none; height: 48px; }
+.stage { position: absolute; left: 60px; right: 60px; top: 13px; margin: 0; text-align: center; font-size: 18px; font-weight: 700; }
+.menu-btn {
+  position: absolute; right: 8px; top: 2px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer;
+}
+.menu-btn svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.line { position: absolute; left: 16px; right: 16px; bottom: 0; height: 3px; border-radius: 2px; background: var(--track); overflow: hidden; }
+.line i {
+  display: block; width: 100%; height: 100%; background: var(--fill); transform: scaleX(0); transform-origin: 0 50%;
+  transition: transform var(--t-line) cubic-bezier(.3, .7, .4, 1); /* move 18 */
+}
+
+/* ---------- the board, the aside row, the tray and the helpers ---------- */
+
+.board { position: relative; flex: 1 1 auto; min-height: 0; margin: 8px 12px 0; }
+
+/* the dashed outline of the aside row fades in while tiles are set aside (move 10) */
+.aside-guide {
+  flex: none; align-self: center; width: 166px; height: 62px; border: 1.5px dashed var(--ink-28); border-radius: 12px; opacity: 0;
+  transition: opacity var(--t-fade) ease;
+}
+.aside-guide.on { opacity: 1; }
+
+.tray {
+  flex: none; display: flex; justify-content: center; align-items: flex-start; gap: 2px; height: 64px; margin: 4px 10px 0; padding-top: 7px;
+  border-radius: 12px; background: var(--tray); box-shadow: var(--tray-inset);
+  transition: background-color var(--t-look) ease; /* move 22 */
+}
+/* a place; the seventh shows red while one place is left (move 12), and the places fade with the look (move 22) */
+.slot {
+  flex: none; width: 44px; height: 50px; border-radius: 7px; background: var(--slot);
+  transition: background-color var(--t-place) ease, box-shadow var(--t-place) ease;
+}
+.slot.warn { background: var(--warn-slot); box-shadow: inset 0 0 0 2px var(--warn-ring); }
+
+.helpers { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; height: 56px; margin: 10px 10px 0; }
+.helper {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 1px; min-width: 0; height: 56px; padding: 0;
+  border: 0; border-radius: 10px; background: var(--btn); color: var(--btn-ink); box-shadow: 0 3px 0 var(--btn-edge), 0 5px 8px var(--drop);
+  font-size: 13px; font-weight: 700; line-height: normal; cursor: pointer;
+  /* move 19: pressed, and switched off or on */
+  transition: transform var(--t-press) ease, box-shadow var(--t-press) ease, opacity var(--t-switch) ease;
+}
+.helper svg { width: 22px; height: 22px; fill: none; stroke: var(--icon); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.helper .badge {
+  position: absolute; right: 7px; top: 6px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 10px;
+  background: var(--badge); color: var(--badge-ink); font-size: 12px; font-weight: 700; line-height: 19px; text-align: center;
+}
+.helper.press { transform: translateY(2px); box-shadow: 0 1px 0 var(--btn-edge), 0 2px 4px var(--drop); }
+.helper:disabled { opacity: 0.45; cursor: default; }
+.helper:disabled .badge { display: none; }
+
+/* ---------- the tiles: one layer over the whole column, so a tile can go anywhere in it ---------- */
+
+.tiles { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+.tiles .tile { pointer-events: auto; }
+/* a tile flying into the tray, and a dealt tile still waiting unseen for its drop, take no taps: a tap goes to the
+   tile under it, so quick taps all count (a tile flying back to the board or to the aside row is free: it takes taps) */
+.tiles .tile.to-tray, .tiles .tile.waiting { pointer-events: none; }
+
+/* the tile (section 7): a face lit from the top, on three sheets of paper, with a soft drop;
+   a covered tile has a veil over its face and its sheets. --tile is the face's size, set by app.js */
+.tile { position: absolute; left: 0; top: 0; width: var(--tile); height: var(--tile); padding: 0; margin: 0; border: 0; background: none;
+  cursor: pointer; transform-origin: 0 0; perspective: 260px; -webkit-tap-highlight-color: transparent; }
+.tile.covered { cursor: default; }
+.tile.move { transition: transform var(--t-slide) cubic-bezier(.3, .7, .4, 1); }
+.tile .body { position: absolute; inset: 0; display: grid; place-items: center; border-radius: calc(var(--tile) * .16);
+  background: linear-gradient(180deg, var(--face-hi), var(--face) 45%, var(--face-lo));
+  box-shadow: inset 0 1px 0 var(--face-hi), 0 calc(var(--tile) * .045) 0 var(--edge-hi), 0 calc(var(--tile) * .09) 0 var(--edge),
+    0 calc(var(--tile) * .13) 0 var(--edge-lo), 0 calc(var(--tile) * .16) calc(var(--tile) * .12) var(--drop);
+  transform-origin: 50% 62%; }
+.tile .body .pic { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; -webkit-user-drag: none; }
+.tile .body::after { content: ""; position: absolute; inset: 0 0 calc(var(--tile) * -.13); border-radius: inherit; background: var(--veil);
+  opacity: 0; transition: opacity var(--t-veil) ease; pointer-events: none; }
+.tile.covered .body::after { opacity: 1; }
+
+/* ---------- above the tiles (section 6): the first-tap ring, the dimming, the menu and the panels ---------- */
+
+/* the ring around one free tile before the first tap: the face plus 6 px each way; app.js sets its place.
+   It pulses without end (move 17); with "reduce motion" its time is 0 and it stands still at opacity 0.75 */
+.ring {
+  position: absolute; left: 0; top: 0; z-index: 6; width: calc(var(--tile) + 12px); height: calc(var(--tile) + 12px);
+  border: 2.5px solid var(--icon); border-radius: 14px; opacity: 0.75; pointer-events: none;
+  animation: ring var(--t-ring) ease-out infinite;
+}
+@keyframes ring {
+  0% { opacity: 0.75; transform: scale(.82); }
+  70%, 100% { opacity: 0; transform: scale(1.18); }
+}
+
+/* the confetti layer over the whole column (moves 6 and 14): each piece is an <i> at its top left, moved by app.js */
+.fx { position: absolute; inset: 0; z-index: 50; overflow: hidden; pointer-events: none; }
+.conf { position: absolute; left: 0; top: 0; border-radius: 1.5px; background: currentColor; }
+.c-red { color: var(--pic-red) } .c-blue { color: var(--pic-blue) } .c-yellow { color: var(--pic-yellow) } .c-green { color: var(--pic-green) }
+.c-black { color: var(--conf-black) } .c-face { color: var(--face) } .c-gold { color: var(--badge) }
+.c-red.lite { color: var(--pic-red-lite) } .c-blue.lite { color: var(--pic-blue-lite) }
+.c-yellow.lite { color: var(--pic-yellow-lite) } .c-green.lite { color: var(--pic-green-lite) }
+
+/* the dimming over the whole column, the header too; it takes taps only while it shows, and fades (moves 15 and 16) */
+.scrim {
+  position: absolute; inset: 0; z-index: 60; background: var(--scrim); opacity: 0; pointer-events: none;
+  transition: opacity var(--t-fade) ease;
+}
+.scrim.on { opacity: 1; pointer-events: auto; }
+
+/* the menu: its top 6 px above the header's lower edge, 12 px from the column's right */
+.menu {
+  position: absolute; right: 12px; top: 42px; z-index: 70; width: 252px; max-height: calc(100vh - 56px); max-height: calc(100dvh - 56px - env(safe-area-inset-top));
+  overflow-y: auto; padding: 4px 0 8px; border-radius: 14px; background: var(--panel); color: var(--ink);
+  box-shadow: var(--menu-shadow); transform-origin: 92% 0;
+}
+.mrow {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0 16px;
+  border: 0; border-top: 1px solid var(--ink-11); background: none; color: var(--ink);
+  font-size: 15px; font-weight: 600; line-height: normal; text-align: left; cursor: pointer;
+}
+.mrow:first-child { border-top: 0; }
+.mrow small { font-weight: 500; color: var(--soft); }
+.lines { margin: 0; padding: 4px 16px 10px 34px; font-size: 14px; font-weight: 400; line-height: 1.45; color: var(--ink); text-align: left; }
+.ver { margin: 8px 16px 0; font-size: 12px; color: var(--soft); }
+
+/* a switch, after its label: a track with a round knob, which slides 18 px to the right when on (move 21) */
+.sw {
+  position: relative; flex: none; width: 44px; height: 26px; border-radius: 13px; background: var(--soft);
+  transition: background-color var(--t-switch) ease;
+}
+.sw::after {
+  content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--panel); box-shadow: var(--knob-shadow);
+  transition: transform var(--t-switch) cubic-bezier(.3, .7, .4, 1);
+}
+[aria-checked="true"] > .sw { background: var(--icon); }
+[aria-checked="true"] > .sw::after { transform: translateX(18px); }
+
+/* the panels: centred over the board, 26 px in from each side of the column */
+.panels { position: absolute; top: 0; bottom: 0; left: 14px; right: 14px; z-index: 70; display: grid; place-items: center; pointer-events: none; }
+.end {
+  width: 100%; padding: 22px 18px 20px; border-radius: 18px; background: var(--panel); color: var(--ink); text-align: center;
+  box-shadow: var(--panel-shadow); isolation: isolate; pointer-events: auto;
+}
+.end .ptitle { margin: 2px 0 6px; font-size: 21px; font-weight: 700; }
+.end p { margin: 0 0 16px; font-size: 14.5px; line-height: 1.45; color: var(--soft); }
+.pbtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.pbtn {
+  min-width: 92px; min-height: 46px; padding: 0 14px; border: 1px solid var(--btn-edge); border-radius: 10px;
+  background: var(--btn); color: var(--btn-ink); box-shadow: 0 3px 0 var(--btn-edge); font-size: 15px; font-weight: 700; cursor: pointer;
+}
+.pbtn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--btn-edge); }
+
+/* "Stage cleared": the ribbon, with its two notched ends behind it, and three stars */
+.end .ribbon {
+  position: relative; display: inline-block; margin: 4px 0 10px; padding: 8px 28px 9px; border-radius: 4px;
+  background: var(--badge); color: var(--badge-ink); font-size: 21px; font-weight: 700; box-shadow: 0 3px 0 var(--badge-72);
+}
+.end .ribbon::before, .end .ribbon::after { content: ""; position: absolute; top: 9px; z-index: -1; width: 24px; height: 100%; background: var(--badge-78); }
+.end .ribbon::before { left: -15px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 34% 50%); }
+.end .ribbon::after { right: -15px; clip-path: polygon(0 0, 100% 0, 66% 50%, 100% 100%, 0 100%); }
+.stars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: 0 0 8px; }
+.stars svg { width: 40px; height: 40px; fill: var(--badge); stroke: var(--badge-65); stroke-width: 1.6; stroke-linejoin: round; }
+.stars svg:nth-child(2) { width: 52px; height: 52px; }
