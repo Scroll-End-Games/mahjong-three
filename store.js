@@ -1,4 +1,4 @@
-// Saving on the phone (design-v1_4.md, section 8): the highest stage reached,
+// Saving on the phone (design-v2_2.md, section 8): the highest stage reached,
 // the game in progress, the chosen look and the switches Sound and Vibration,
 // kept as one piece of JSON under one key of the phone's storage. Any other
 // field of that piece is kept as it is, unless it is nested more than 100
@@ -13,8 +13,9 @@
 // is missing, full or broken only means that nothing is kept.
 
 // The key. The inline script in index.html reads the field look under it too,
-// to set the look before the page is drawn (section 7).
-const KEY = "mahjong-three:v1";
+// to set the look before the page is drawn (section 7), and app.js listens for
+// it when another page of the game keeps something (design-v2_2.md, section 8).
+export const KEY = "mahjong-three:v1";
 
 // The game's own fields, in the order save writes them. load gives these five
 // alone; save writes them from data, and never keeps them from the storage.
@@ -25,7 +26,7 @@ const FIELDS = ["reached", "game", "look", "sound", "vibration"];
 // written out here; test/store.test.js holds them against core.js, stages.js
 // and tiles.js.
 const KINDS = 14; // the pictures, kind 0 to 13
-const MAX_TILES = 108; // the largest board, stage 10's, which comes round again
+const MAX_TILES = 108; // the largest board, the crown (design-v2_0.md, sections 5 and 8)
 const TRAY_SIZE = 7; // the tray holds seven tiles
 const ASIDE_SIZE = 3; // Set aside lays out at most three tiles
 const HELPERS = ["undo", "aside", "shuffle"]; // each works once per stage
@@ -161,25 +162,40 @@ function tooDeep(value) {
   return false;
 }
 
-// The fields of the saved text that are not the game's own, as [name, value]
+// The saved text parsed as JSON, when that gives an object (not null, not an
+// array); else null.
+function parsed(text) {
+  try {
+    const saved = JSON.parse(text);
+    return isObject(saved) ? saved : null;
+  } catch (error) {
+    return null;
+  }
+}
+
+// The fields of the saved object that are not the game's own, as [name, value]
 // pairs in the order the parsed object gives them, each with the value
 // JSON.parse gave it; JSON.stringify writes that value back (a number too
 // large for JSON in the browser, such as 1e400, was read as Infinity and goes
 // back as null; -0 goes back as 0). Broken text, or JSON that is not an object
 // (null, an array, a number, a string), keeps nothing. A field nested more
 // than MAX_DEPTH levels deep is left out; the others stay.
-function othersIn(text) {
-  let saved;
-  try {
-    saved = JSON.parse(text);
-  } catch (error) {
-    return [];
-  }
-  if (!isObject(saved)) return [];
+function othersIn(saved) {
+  if (saved === null) return [];
   return Object.entries(saved).filter(([name, value]) => !FIELDS.includes(name) && !tooDeep(value));
 }
 
-// Keeps the five fields of data on the phone, and with them every other field
+// The stage reached that save writes: the one in data, or the one the saved
+// object holds when both are whole numbers from 1 and that one is higher, so
+// that a page whose stage reached is older, as a page left open while another
+// page of the game went on, never writes it lower (design-v2_2.md, section 8).
+function reachedOf(mine, saved) {
+  const kept = saved === null ? undefined : saved.reached;
+  return isWhole(mine, 1) && isWhole(kept, 1) && kept > mine ? kept : mine;
+}
+
+// Keeps the five fields of data on the phone (the stage reached never lower
+// than the one kept, reachedOf), and with them every other field
 // that the saved text holds when save begins, as it was read (othersIn): a
 // later version of the game may have written it (a purchase, a setting), and
 // an older copy must never wipe it. No other field of data is written. The
@@ -193,8 +209,9 @@ function othersIn(text) {
 // again with fewer fields.
 export function save(storage, data) {
   try {
-    const own = FIELDS.map((name) => [name, data[name]]);
-    const others = othersIn(storage.getItem(KEY));
+    const saved = parsed(storage.getItem(KEY));
+    const own = FIELDS.map((name) => [name, name === "reached" ? reachedOf(data.reached, saved) : data[name]]);
+    const others = othersIn(saved);
     storage.setItem(KEY, JSON.stringify(Object.fromEntries([...own, ...others])));
     return true;
   } catch (error) {

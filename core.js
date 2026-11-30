@@ -1,6 +1,11 @@
-// The rules of Mahjong Three, as plain functions (design-v1_2.md, section 3),
-// the dealing that makes every stage one that can be won (section 4), and the
-// three helpers Undo, Set aside and Shuffle (sections 3 and 4).
+// The rules of Mahjong Three, as plain functions (design-v1_9.md, section 3),
+// the dealing that makes every stage one that can be won (section 4), the
+// three helpers Undo, Set aside and Shuffle (sections 3 and 4), which tiles
+// hide their picture while they are covered (isHidden, section 4), and
+// whether a kept game fits its stage's board (fitsStage, section 8), and the
+// cell of the board in the room the screen gives it (cellFor, design-v2_1.md,
+// section 6, "Board"), and which touches the board holds back (heldBack,
+// design-v2_2.md, section 6, "Touch").
 // No screen code: no document, no window, and nothing is imported, so the
 // rules can be tested on the PC with `node --test`.
 //
@@ -141,21 +146,32 @@ function fisherYates(list, random) {
 // it, remove it. Returns the tiles in the order noted, so each one is free
 // when its turn comes. For every tile it counts how many remaining tiles lie
 // on it, which gives the same list as looking again each time, only faster.
-function takingOrder(tiles, random) {
+// With dig above 0 the pick goes deeper: `fresh` keeps the tiles freed by the
+// latest removal that freed any, in the order given, as far as they are still
+// there; when it is not empty, one number is drawn, and when it is below dig
+// the pick is made from `fresh` instead. With dig 0 no number is drawn for
+// this, so the order is the one that dealing gave before dig was there.
+function takingOrder(tiles, random, dig = 0) {
   const onIt = tiles.map((tile) => tiles.filter((other) => covers(other, tile)).length);
   const taken = tiles.map(() => false);
   const order = [];
+  let fresh = [];
   while (order.length < tiles.length) {
     const free = [];
     for (let i = 0; i < tiles.length; i += 1) {
       if (!taken[i] && onIt[i] === 0) free.push(i);
     }
-    const next = pick(free, random);
+    const next = dig > 0 && fresh.length > 0 && random() < dig ? pick(fresh, random) : pick(free, random);
     taken[next] = true;
     order.push(tiles[next]);
+    const freed = [];
     for (let i = 0; i < tiles.length; i += 1) {
-      if (covers(tiles[next], tiles[i])) onIt[i] -= 1;
+      if (covers(tiles[next], tiles[i])) {
+        onIt[i] -= 1;
+        if (onIt[i] === 0) freed.push(i);
+      }
     }
+    if (dig > 0) fresh = freed.length > 0 ? freed : fresh.filter((i) => !taken[i]);
   }
   return order;
 }
@@ -164,15 +180,17 @@ function takingOrder(tiles, random) {
 // Tile i gets the id i and the place of slot i. Returns { board, solution }:
 // tapping the ids of `solution` in that order empties the board and the
 // tray, and the tray never holds more than maxLoad tiles after a tap (maxLoad
-// is from 2 to 6). Throws when the number of slots is not a multiple of 3.
-export function deal(slots, kinds, maxLoad, random) {
+// is from 2 to 6). dig, from 0 to 1, lays the tiles of a three deeper under
+// one another (step 1); with dig 0 a stage deals as it did before dig was
+// there. Throws when the number of slots is not a multiple of 3.
+export function deal(slots, kinds, maxLoad, random, dig = 0) {
   if (slots.length % 3 !== 0) {
     throw new Error(`deal: ${slots.length} slots is not a multiple of 3`);
   }
   const places = slots.map((slot, i) => ({ id: i, x: slot.x, y: slot.y, z: slot.z }));
 
   // Step 1, a taking order. Its ids are the solution.
-  const solution = takingOrder(places, random).map((tile) => tile.id);
+  const solution = takingOrder(places, random, dig).map((tile) => tile.id);
 
   // Step 2, kinds along that order. The pool: the kinds 0 to kinds - 1
   // written out round and round, one entry for every three slots, then
@@ -230,15 +248,17 @@ export function deal(slots, kinds, maxLoad, random) {
   return { board, solution };
 }
 
-// The starting state of a stage: one entry { blocks, kinds, maxLoad } of
-// stages.js, dealt with makeRandom(seed). The solution is not kept in the
-// state; dealing the same stage with the same seed again gives it back.
+// The starting state of a stage: one entry { blocks, kinds, maxLoad, dig } of
+// stageFor in stages.js, dealt with makeRandom(seed) and the entry's dig. The
+// solution is not kept in the state; dealing the same stage with the same
+// seed and dig again gives it back.
 export function newGame(stageNumber, seed, stage) {
   const { board } = deal(
     slotsFromBlocks(stage.blocks),
     stage.kinds,
     stage.maxLoad,
     makeRandom(seed),
+    stage.dig,
   );
   return {
     stage: stageNumber,
@@ -298,8 +318,8 @@ export function setAside(state) {
 // Hands the pictures of the board out again, every tile keeping its id and
 // its place (section 4). Returns { board, solution }: the board in the same
 // order with new kinds, and the ids in an order in which they can be tapped.
-//   1. A taking order for the board's tiles, as in step 1 of deal. Its ids
-//      are the solution.
+//   1. A taking order for the board's tiles, as in step 1 of deal, with dig
+//      0. Its ids are the solution.
 //   2. The kinds on the board: first those with 2 tiles in the tray, then
 //      those with 1, then the rest; each group from the lowest kind up, then
 //      shuffled with `random`. Each kind is written down as often as it is
@@ -351,4 +371,120 @@ export function shuffle(state, random) {
     helpers: { ...state.helpers, shuffle: state.helpers.shuffle - 1 },
     last: null,
   };
+}
+
+// Hidden tiles (section 4): whether tile `id` of the deal made from `seed`
+// hides its picture while it is covered, at the stage's share `hidden`, a
+// number from 0 to 1. It depends on the seed and the id alone, so nothing new
+// is kept in the save, and Shuffle, which keeps every tile's id, leaves it
+// alone. None is hidden at share 0, every one at share 1. The rules do not
+// change: the screen asks it which covered tiles show their back.
+export function isHidden(seed, id, share) {
+  return share > 0 && makeRandom((seed ^ Math.imul(id + 1, 0x9e3779b9)) | 0)() < share;
+}
+
+// True when a kept game fits the board of its stage (section 8, "Saving"):
+// every tile of the state, on the board, in the tray and set aside, and in
+// `last`, lies where slot `id` lies, with the same x, y and z, and no id is
+// beyond the slots. A game kept by version 0.1 on a board that has changed
+// since does not fit, and its stage starts afresh. The state is not changed.
+export function fitsStage(state, slots) {
+  const fits = (tile) => {
+    if (!Number.isInteger(tile.id) || tile.id < 0 || tile.id >= slots.length) return false;
+    const slot = slots[tile.id];
+    return slot.x === tile.x && slot.y === tile.y && slot.z === tile.z;
+  };
+  const allFit = (game) => [game.board, game.tray, game.aside].every((tiles) => tiles.every(fits));
+  return allFit(state) && (state.last === null || allFit(state.last));
+}
+
+// ---------- the board's room on the screen (section 6, "Board") ----------
+// A cell is the step from one tile to the next, in CSS pixels. A tile's face
+// is its cell less 2; each layer up lies an eighth of a cell higher (the
+// lift); and a tile's sheets reach 13% of its face below it (section 7, "The
+// tile"). No screen code here either: the screen measures the board and asks.
+export const MOST_CELL = 58; // the largest cell
+export const FULL_CELL = 46; // a stage that fits at this cell or a larger one keeps the cell its room gives
+export const LEAST_CELL = 22; // the smallest cell a stage shrinks to
+export const GAP = 2; // between two neighbours: a face is its cell less this
+const SHEETS = 0.13; // the sheets under a face, as a share of the face
+
+// The smallest and largest x, y and z of a stage's slots, their number, and
+// the smallest and largest 4y - z, which order the tiles from the one drawn
+// highest to the one drawn lowest: half a cell lower for each y, an eighth
+// of a cell higher for each layer. From all the slots of the stage, so that
+// nothing moves as the board empties.
+export function extentOf(slots) {
+  const of = (pick) => slots.map(pick);
+  const xs = of((slot) => slot.x);
+  const ys = of((slot) => slot.y);
+  const ts = of((slot) => 4 * slot.y - slot.z);
+  return {
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minY: Math.min(...ys),
+    maxY: Math.max(...ys),
+    maxZ: Math.max(...of((slot) => slot.z)),
+    minT: Math.min(...ts),
+    maxT: Math.max(...ts),
+    count: slots.length,
+  };
+}
+
+// Where the place of x = 0, y = 0 on layer 0 lies in a board of this width
+// and height at this cell, counted from the board's top left, so that the
+// stage lies centred by its own width and height; the lift of its highest
+// layer moves it down by half.
+export function originOf(extent, width, height, cell) {
+  const w = ((extent.maxX + 2 - extent.minX) / 2) * cell;
+  const h = ((extent.maxY + 2 - extent.minY) / 2) * cell;
+  return {
+    x0: (width - w) / 2 - (extent.minX / 2) * cell,
+    y0: (height - h) / 2 - (extent.minY / 2) * cell + (extent.maxZ * cell) / 16,
+  };
+}
+
+// True when every tile of the stage, its sheets included, lies inside a board
+// of this width and height at this cell.
+export function fitsBoard(extent, width, height, cell) {
+  const { x0, y0 } = originOf(extent, width, height, cell);
+  const face = cell - GAP;
+  const left = x0 + (extent.minX / 2) * cell + 1;
+  const right = x0 + (extent.maxX / 2) * cell + 1 + face;
+  const top = y0 + (extent.minT / 8) * cell + 1;
+  const bottom = y0 + (extent.maxT / 8) * cell + 1 + face * (1 + SHEETS);
+  return left >= 0 && right <= width && top >= 0 && bottom <= height;
+}
+
+// The cell of a stage in a board of this width and height. `room` is the
+// cell the room gives: the smallest of 58 px, a seventh of the width and a
+// ninth of the height, rounded down to a whole pixel, and never under 46.
+// `cell` is room wherever the stage fits at it; else the largest whole cell
+// below it at which the stage fits, never under 22; and 0 when not even 22
+// is enough.
+export function cellFor(extent, width, height) {
+  const room = Math.max(FULL_CELL, Math.floor(Math.min(MOST_CELL, width / 7, height / 9)));
+  for (let cell = room; cell >= LEAST_CELL; cell -= 1) {
+    if (fitsBoard(extent, width, height, cell)) return { room, cell };
+  }
+  return { room, cell: 0 };
+}
+
+// A touch that lands too soon (design-v2_2.md, section 6, "Touch"): on a
+// screen that has just changed under the finger, a touch takes no tile. CALM
+// is how long, in ms: less than anyone needs to see a tile that has just come
+// free and decide on it.
+export const CALM = 300;
+
+// Whether the board holds a touch back. touch is { x, y, at }: where it lands,
+// in CSS pixels, and when, in ms as performance.now() gives them. It is held
+// back when it lands before calmUntil, which the screen sets to CALM after a
+// panel or the menu has closed; or when took, the last touch that took a tile
+// ({ x, y, at }, or null), came less than CALM before it and lies at most
+// reach px from it, as a finger that bounces or taps twice. Quick taps on
+// different tiles are never held back.
+export function heldBack(touch, took, calmUntil, reach) {
+  if (touch.at < calmUntil) return true;
+  if (took === null) return false;
+  return touch.at - took.at < CALM && Math.hypot(touch.x - took.x, touch.y - took.y) <= reach;
 }

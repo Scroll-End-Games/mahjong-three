@@ -319,7 +319,7 @@ button { font-family: inherit; color: inherit; -webkit-appearance: none; appeara
 }
 /* a place; the seventh shows red while one place is left (move 12), and the places fade with the look (move 22) */
 .slot {
-  flex: none; width: 44px; height: 50px; border-radius: 7px; background: var(--slot);
+  flex: none; width: var(--place, 44px); height: calc(var(--place, 44px) + 6px); border-radius: 7px; background: var(--slot);
   transition: background-color var(--t-place) ease, box-shadow var(--t-place) ease;
 }
 .slot.warn { background: var(--warn-slot); box-shadow: inset 0 0 0 2px var(--warn-ring); }
@@ -364,6 +364,11 @@ button { font-family: inherit; color: inherit; -webkit-appearance: none; appeara
 .tile .body::after { content: ""; position: absolute; inset: 0 0 calc(var(--tile) * -.13); border-radius: inherit; background: var(--veil);
   opacity: 0; transition: opacity var(--t-veil) ease; pointer-events: none; }
 .tile.covered .body::after { opacity: 1; }
+/* a hidden tile's back (sections 6 and 7): while it is covered it shows its face without the picture, with a round
+   mark a fifth of the face across in its middle, under the veil; the class "hidden", never the attribute */
+.tile.hidden .body .pic { visibility: hidden; }
+.tile.hidden .body::before { content: ""; position: absolute; left: 40%; top: 40%; width: 20%; height: 20%; border-radius: 50%;
+  background: var(--edge); pointer-events: none; }
 
 /* ---------- above the tiles (section 6): the first-tap ring, the dimming, the menu and the panels ---------- */
 
@@ -396,7 +401,7 @@ button { font-family: inherit; color: inherit; -webkit-appearance: none; appeara
 
 /* the menu: its top 6 px above the header's lower edge, 12 px from the column's right */
 .menu {
-  position: absolute; right: 12px; top: 42px; z-index: 70; width: 252px; max-height: calc(100vh - 56px); max-height: calc(100dvh - 56px - env(safe-area-inset-top));
+  position: absolute; right: 12px; top: 42px; z-index: 70; width: 252px; width: min(252px, calc(100% - 24px)); max-height: calc(100vh - 56px); max-height: calc(100dvh - 56px - env(safe-area-inset-top));
   overflow-y: auto; padding: 4px 0 8px; border-radius: 14px; background: var(--panel); color: var(--ink);
   box-shadow: var(--menu-shadow); transform-origin: 92% 0;
 }
@@ -429,8 +434,14 @@ button { font-family: inherit; color: inherit; -webkit-appearance: none; appeara
   width: 100%; padding: 22px 18px 20px; border-radius: 18px; background: var(--panel); color: var(--ink); text-align: center;
   box-shadow: var(--panel-shadow); isolation: isolate; pointer-events: auto;
 }
+/* How to play never reaches past the screen: centred over the board while it fits there, else from the board's top, and
+   on a page zoomed for larger text it scrolls instead of reaching below the screen (section 6) */
+.end.howto { align-self: start; margin: auto 0; max-height: calc(100vh - 71px); max-height: calc(100dvh - 56px - env(safe-area-inset-top) - max(15px, env(safe-area-inset-bottom))); overflow-y: auto; }
 .end .ptitle { margin: 2px 0 6px; font-size: 21px; font-weight: 700; }
 .end p { margin: 0 0 16px; font-size: 14.5px; line-height: 1.45; color: var(--soft); }
+/* the room line: one line in place of the board, while its tiles wait hidden under it (section 6, "Board") */
+.end.room p { margin: 0; color: var(--ink); }
+.cramped .tiles, .cramped .ring { visibility: hidden; }
 .pbtns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .pbtn {
   min-width: 92px; min-height: 46px; padding: 0 14px; border: 1px solid var(--btn-edge); border-radius: 10px;

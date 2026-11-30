@@ -1,4 +1,4 @@
-// The soft sounds and the short vibrations of Mahjong Three (design-v1_4.md,
+// The soft sounds and the short vibrations of Mahjong Three (design-v1_9.md,
 // section 9). Every sound is made here in code with Web Audio, as on
 // looks-v1_2.html: there are no sound files. This file has no screen code,
 // uses no document and imports nothing. app.js calls it at the moments of
@@ -18,7 +18,7 @@ let master = null; // the one gain between all sounds and the speakers
 const LOUDNESS = 0.7; // the gain of master
 const LEAD = 0.01; // s: every sound starts this long after the context's currentTime
 const QUIET = 0.0001; // a part's gain before it rises and after it falls: an exponential ramp cannot reach 0
-const RISE = 0.008; // s: a tone reaches its peak this soon
+const RISE = 0.008; // s: a tone reaches its peak this soon, unless its recipe names another rise
 const TAIL = 0.03; // s: a tone's oscillator stops this long after its gain has fallen
 const HISS_PEAK = 0.35; // a hiss is loudest at this share of its length
 const HISS_Q = 1.1; // how narrow the band of a hiss is
@@ -82,15 +82,16 @@ export function wake() {
 
 // One tone: an oscillator of that wave at f Hz, gliding to f2 Hz over its
 // length d when f2 is given, through a gain of its own that rises from quiet
-// to its peak in 8 ms and falls back to quiet by t + d. Times in seconds.
-function tone(f, t, d, type = "sine", peak = 0.05, f2 = 0) {
+// to its peak by t + rise (8 ms unless the recipe names another rise) and
+// falls back to quiet by t + d. Times in seconds.
+function tone(f, t, d, type = "sine", peak = 0.05, f2, rise = RISE) {
   const oscillator = context.createOscillator();
   const gain = context.createGain();
   oscillator.type = type;
   oscillator.frequency.setValueAtTime(f, t);
   if (f2) oscillator.frequency.exponentialRampToValueAtTime(f2, t + d);
   gain.gain.setValueAtTime(QUIET, t);
-  gain.gain.exponentialRampToValueAtTime(peak, t + RISE);
+  gain.gain.exponentialRampToValueAtTime(peak, t + rise);
   gain.gain.exponentialRampToValueAtTime(QUIET, t + d);
   oscillator.connect(gain);
   gain.connect(master);
@@ -133,12 +134,14 @@ export function sfx(name, n = 0) {
   try {
     const t = context.currentTime + LEAD;
     switch (name) {
-      case "lift":
-        tone(1047, t, 0.07, "sine", 0.035);
-        tone(1568, t, 0.05, "sine", 0.012);
+      case "lift": // the calmer tap of version 0.2: an octave lower, with a low triangle for body, each rising in 18 ms
+        tone(523, t, 0.09, "sine", 0.035, undefined, 0.018);
+        tone(784, t, 0.07, "sine", 0.01, undefined, 0.018);
+        tone(262, t, 0.08, "triangle", 0.012, undefined, 0.018);
         break;
-      case "land":
-        tone(523, t, 0.1, "triangle", 0.05, 392);
+      case "land": // a fourth lower, rising in 12 ms, with a soft sine an octave below for the knock
+        tone(392, t, 0.11, "triangle", 0.045, 294, 0.012);
+        tone(196, t, 0.06, "sine", 0.015);
         break;
       case "match": {
         const b = 784 * 2 ** ((Math.min(n, 6) * 2) / 12); // a whole tone higher at each step, up to an octave at step 6

@@ -63,7 +63,7 @@
     </header>
     <div class="board" id="board">
       <div class="panels">
-        <section class="end" id="howtoPanel" role="dialog" aria-live="polite" aria-labelledby="howtoTitle" hidden>
+        <section class="end howto" id="howtoPanel" role="dialog" aria-live="polite" aria-labelledby="howtoTitle" hidden>
           <h2 class="ptitle" id="howtoTitle" data-text="howToPlay"></h2>
           <ol class="lines" id="howtoPanelLines"></ol>
           <div class="pbtns"><button class="pbtn" id="pPlay" type="button" data-text="play"></button></div>
@@ -77,6 +77,9 @@
           </div>
           <p data-text="clearedText"></p>
           <div class="pbtns"><button class="pbtn" id="pNext" type="button" data-text="nextStage"></button></div>
+        </section>
+        <section class="end room" id="roomPanel" role="dialog" aria-live="polite" aria-labelledby="roomLine" hidden>
+          <p id="roomLine"></p>
         </section>
         <section class="end" id="lostPanel" role="dialog" aria-live="polite" aria-labelledby="lostTitle" hidden>
           <h2 class="ptitle" id="lostTitle" data-text="trayFull"></h2>
