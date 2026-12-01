@@ -20,7 +20,7 @@
 // and the browser keeps one set of caches for both. So this worker makes,
 // reads and deletes only caches whose names begin with "mahjong-three-": a
 // cache named otherwise is never touched.
-const VERSION = "0.3.2";
+const VERSION = "0.3.3";
 const PREFIX = "mahjong-three-";
 const CACHE = PREFIX + VERSION;
 
@@ -56,14 +56,14 @@ const DIGESTS = {
   "stages.js": "559bd94c312da9d8b3cba3ecaf11ff083bbe1230281e61f27af463356c979e8b",
   "tiles.js": "d6c10bc14f3c733cc9c27bdf2028379183c9e6b5579fcce095ab2f20d44508fe",
   "bitmaps.js": "89c6efbe09575a909f350d2417a1df6b2ef9328f915d3d1245d65c414c35facc",
-  "texts.js": "64998a5755313a6ca07d10e22418f60e540c3d72e444ad47d61df1be6103c6e5",
+  "texts.js": "cebf6374c06b819b301d91e8aa20e83c561429691ba0f5ea3f66a4fc0456b375",
   "store.js": "2d8bcb1666e02baa6c4eace7d9f7a56621dfa3498433be7f6071e67a13f59a83",
   "sound.js": "7a2297d3050e2313fb27bc614f000f75251213aaf78bf30c32ac4815d9e04fa5",
   "manifest.webmanifest": "5ca737f17904e7a6a414cea66f00eb97a51213dfd82931417fe7202d281d7a72",
-  "icons/icon-180.png": "35cf749170825eacfbb9bb6db9cd90dcbfd313e033319056ebe09fa9a29503ab",
-  "icons/icon-192.png": "1f8252f87b149e6d1003a1f9b1f2d4de42e0f5ff46a0a0ff0a43126e53f0c929",
-  "icons/icon-512.png": "507c9de931e4eefb6bd91873b82005ad7b19c4392f59597023dae691ee6d9e03",
-  "icons/icon-maskable-512.png": "2ba32b7627596e31439a20670a461651e2b8d41a52f7bed0de6e100e749683f3",
+  "icons/icon-180.png": "3ce224d2f8574b0019ef3a6b8aad9826d73b3870cd8e0634d206362b4026c742",
+  "icons/icon-192.png": "fe98afacae667069adca3438e208b6a4ab89c8242886844714fd74766e0c7a3d",
+  "icons/icon-512.png": "44d6a2356a79eb33519a40fe8a1d467f55b43db820ffd410f7e14948cda9f6e8",
+  "icons/icon-maskable-512.png": "d2c1445ae7b1739111984c9148e1c73d9e3bcc8e38c7a7a631c770af996176d3",
 };
 
 // On install: fetch every file afresh, past the browser's own cache, and check
