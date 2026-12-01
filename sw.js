@@ -20,7 +20,7 @@
 // and the browser keeps one set of caches for both. So this worker makes,
 // reads and deletes only caches whose names begin with "mahjong-three-": a
 // cache named otherwise is never touched.
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 const PREFIX = "mahjong-three-";
 const CACHE = PREFIX + VERSION;
 
@@ -51,19 +51,19 @@ const FILES = [
 const DIGESTS = {
   "index.html": "ce0e3f6da17fa858b5c087dc53d6188cfef2e695780deae5ddc90439d4f170f3",
   "style.css": "fa08802d8467913ecfbcf8c967e96d2b8fc20f07a174d5b6fe5adbcfaf9edee2",
-  "app.js": "32e722f027e2f8b30df8c0325aa2ec285842521e1babc4c3df546be04e6e7ee3",
+  "app.js": "7232170f322db97c5b8bc45f4e486a37caf5741e323c18aba1fcedf0e858ee1e",
   "core.js": "e308bac46845a1b38fa326641a17df175f8b327d1af09d9edfd5b2f61294d0a4",
-  "stages.js": "11908944a9eba33201dcd8f967369dce3990ca06486ab54cfee02c3dc94b483b",
+  "stages.js": "559bd94c312da9d8b3cba3ecaf11ff083bbe1230281e61f27af463356c979e8b",
   "tiles.js": "d6c10bc14f3c733cc9c27bdf2028379183c9e6b5579fcce095ab2f20d44508fe",
   "bitmaps.js": "89c6efbe09575a909f350d2417a1df6b2ef9328f915d3d1245d65c414c35facc",
-  "texts.js": "2cf8f7e61f05a967583ee9397afb9713dc0e1a5996f6eea0394c4bbcfa796100",
+  "texts.js": "b6093b0a09f13e88514fc7018d43c9699ccca3a998a2322235e9b5bf0290ef67",
   "store.js": "2d8bcb1666e02baa6c4eace7d9f7a56621dfa3498433be7f6071e67a13f59a83",
   "sound.js": "7a2297d3050e2313fb27bc614f000f75251213aaf78bf30c32ac4815d9e04fa5",
   "manifest.webmanifest": "5ca737f17904e7a6a414cea66f00eb97a51213dfd82931417fe7202d281d7a72",
-  "icons/icon-180.png": "65b065074cd68f46df4185cf4296c49cac1bcc241a37198f88c0330023bf2e4f",
-  "icons/icon-192.png": "fb3e5e318a755bb497e919dd5d31dc65716a0d7e00d003d1b4f6da0017e0960e",
-  "icons/icon-512.png": "6fe944d88d95792ab2888072f09f72b75ba0278220b925ea9ed62b0f3b5e399f",
-  "icons/icon-maskable-512.png": "96803ef009aed0ce34caeea1a3f2fb96b20f3f296b2484e2a3beadcea32d34eb",
+  "icons/icon-180.png": "35cf749170825eacfbb9bb6db9cd90dcbfd313e033319056ebe09fa9a29503ab",
+  "icons/icon-192.png": "1f8252f87b149e6d1003a1f9b1f2d4de42e0f5ff46a0a0ff0a43126e53f0c929",
+  "icons/icon-512.png": "507c9de931e4eefb6bd91873b82005ad7b19c4392f59597023dae691ee6d9e03",
+  "icons/icon-maskable-512.png": "2ba32b7627596e31439a20670a461651e2b8d41a52f7bed0de6e100e749683f3",
 };
 
 // On install: fetch every file afresh, past the browser's own cache, and check

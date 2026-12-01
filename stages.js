@@ -1,14 +1,16 @@
-// The stages of Mahjong Three as data (design-v2_0.md, section 5): `boards`,
-// the nineteen boards of our own, each a list of blocks under its name;
-// `ladder`, the thirty stages of one curve of difficulty, each
+// The stages of Mahjong Three as data (design-v2_3.md, section 5): `boards`,
+// the twenty-one boards of our own, each a list of blocks under its name;
+// `ladder`, the thirty-eight stages of the curve that keeps rising, each
 // { board, kinds, maxLoad, dig, hidden } with its board by name; and
 // stageFor, the entry for any stage number. Stages 1 to 15 are built on nine
 // boards; from stage 16 on the boards are built from piles and small groups
 // (task 13c3): a pile is tiles lying straight on one another, of which only
-// the top one shows its picture. From stage 17 on a share of the covered
-// tiles hides its picture as well, and from stage 31 on four boards come
-// round (brief-v1_7.md, rule 9). Nothing is imported: core.js deals an entry
-// with newGame.
+// the top one shows its picture; from stage 28 on come five tall boards of
+// piles six high, some groups of them under one tile lying across their tops
+// (task 15). From stage 7 on a share of the covered tiles hides its picture
+// as well, every one from stage 34, and from stage 39 on the three hardest
+// boards come round (brief-v1_8.md, rule 9). Nothing is imported: core.js
+// deals an entry with newGame.
 //
 // An entry of stageFor is { blocks, kinds, maxLoad, dig, hidden }. A block is
 // [x, y, cols, rows, z]: cols by rows tiles lying edge to edge from (x, y) on
@@ -22,9 +24,10 @@
 // the rules of section 5. Every board is written block for block in the order
 // the curve was measured with (_tools/curve/): a block moved would deal other
 // games. The nine boards of stages 1 to 15 are those of the first curve of
-// version 0.2; the ten from stage 16 on are those of _tools/curve/piles.mjs,
-// written out with each pile or small mound on a line of its own, lowest
-// layer first.
+// version 0.2; seven from stage 16 on are those of _tools/curve/piles.mjs
+// and the five tall ones those of _tools/curve/rising.mjs, written out with
+// each pile, small mound or tile across the tops of a group on a line of its
+// own, lowest layer first.
 
 // Freezes the data all the way down, so no code can change a stage by mistake.
 function freeze(value) {
@@ -147,30 +150,6 @@ export const boards = freeze({
     [0, 0, 3, 3, 0], [1, 1, 2, 2, 1], [2, 2, 1, 1, 2],
     [8, 8, 3, 3, 0], [9, 9, 2, 2, 1], [10, 10, 1, 1, 2],
   ],
-  // The lanterns: a beam, two rows of lanterns hanging under it, and the ground
-  lanterns: [
-    [0, 0, 7, 1, 0],
-    [1, 0, 6, 1, 1],
-    [0, 3, 1, 1, 0], [0, 3, 1, 1, 1], [0, 3, 1, 1, 2], [0, 3, 1, 1, 3],
-    [4, 3, 1, 1, 0], [4, 3, 1, 1, 1], [4, 3, 1, 1, 2], [4, 3, 1, 1, 3], [4, 3, 1, 1, 4],
-    [8, 3, 1, 1, 0], [8, 3, 1, 1, 1], [8, 3, 1, 1, 2], [8, 3, 1, 1, 3], [8, 3, 1, 1, 4],
-    [12, 3, 1, 1, 0], [12, 3, 1, 1, 1], [12, 3, 1, 1, 2], [12, 3, 1, 1, 3],
-    [2, 7, 1, 1, 0], [2, 7, 1, 1, 1], [2, 7, 1, 1, 2], [2, 7, 1, 1, 3],
-    [6, 7, 1, 1, 0], [6, 7, 1, 1, 1], [6, 7, 1, 1, 2], [6, 7, 1, 1, 3],
-    [10, 7, 1, 1, 0], [10, 7, 1, 1, 1], [10, 7, 1, 1, 2], [10, 7, 1, 1, 3],
-    [1, 11, 6, 2, 0], [2, 12, 5, 1, 1],
-  ],
-  // The comb: a bar, and seven teeth of piles under it
-  comb: [
-    [0, 0, 7, 2, 0], [1, 1, 6, 1, 1],
-    [0, 5, 1, 1, 0], [0, 5, 1, 1, 1],
-    [2, 5, 1, 1, 0], [2, 5, 1, 1, 1], [2, 5, 1, 1, 2],
-    [4, 5, 1, 1, 0], [4, 5, 1, 1, 1], [4, 5, 1, 1, 2], [4, 5, 1, 1, 3],
-    [6, 5, 1, 1, 0], [6, 5, 1, 1, 1], [6, 5, 1, 1, 2], [6, 5, 1, 1, 3],
-    [8, 5, 1, 1, 0], [8, 5, 1, 1, 1], [8, 5, 1, 1, 2], [8, 5, 1, 1, 3],
-    [10, 5, 1, 1, 0], [10, 5, 1, 1, 1], [10, 5, 1, 1, 2],
-    [12, 5, 1, 1, 0], [12, 5, 1, 1, 1],
-  ],
   // The candles: five tall piles above a low base
   candles: [
     [0, 10, 7, 2, 0], [1, 11, 6, 1, 1],
@@ -201,22 +180,109 @@ export const boards = freeze({
     [0, 10, 1, 1, 0], [0, 10, 1, 1, 1], [0, 10, 1, 1, 2], [0, 10, 1, 1, 3], [0, 10, 1, 1, 4],
     [12, 10, 1, 1, 0], [12, 10, 1, 1, 1], [12, 10, 1, 1, 2], [12, 10, 1, 1, 3], [12, 10, 1, 1, 4], [12, 10, 1, 1, 5],
   ],
-  // The arrow: a point of piles, a shaft of one pile, and a base
-  arrow: [
+  // The fence: two rows of seven tall posts
+  fence: [
+    [0, 2, 1, 1, 0], [0, 2, 1, 1, 1], [0, 2, 1, 1, 2], [0, 2, 1, 1, 3], [0, 2, 1, 1, 4], [0, 2, 1, 1, 5],
+    [0, 10, 1, 1, 0], [0, 10, 1, 1, 1], [0, 10, 1, 1, 2], [0, 10, 1, 1, 3], [0, 10, 1, 1, 4], [0, 10, 1, 1, 5],
+    [2, 2, 1, 1, 0], [2, 2, 1, 1, 1], [2, 2, 1, 1, 2], [2, 2, 1, 1, 3], [2, 2, 1, 1, 4], [2, 2, 1, 1, 5],
+    [2, 10, 1, 1, 0], [2, 10, 1, 1, 1], [2, 10, 1, 1, 2], [2, 10, 1, 1, 3], [2, 10, 1, 1, 4], [2, 10, 1, 1, 5],
+    [4, 2, 1, 1, 0], [4, 2, 1, 1, 1], [4, 2, 1, 1, 2], [4, 2, 1, 1, 3], [4, 2, 1, 1, 4], [4, 2, 1, 1, 5],
+    [4, 10, 1, 1, 0], [4, 10, 1, 1, 1], [4, 10, 1, 1, 2], [4, 10, 1, 1, 3], [4, 10, 1, 1, 4], [4, 10, 1, 1, 5],
+    [6, 2, 1, 1, 0], [6, 2, 1, 1, 1], [6, 2, 1, 1, 2], [6, 2, 1, 1, 3], [6, 2, 1, 1, 4], [6, 2, 1, 1, 5],
+    [6, 10, 1, 1, 0], [6, 10, 1, 1, 1], [6, 10, 1, 1, 2], [6, 10, 1, 1, 3], [6, 10, 1, 1, 4], [6, 10, 1, 1, 5],
+    [8, 2, 1, 1, 0], [8, 2, 1, 1, 1], [8, 2, 1, 1, 2], [8, 2, 1, 1, 3], [8, 2, 1, 1, 4], [8, 2, 1, 1, 5],
+    [8, 10, 1, 1, 0], [8, 10, 1, 1, 1], [8, 10, 1, 1, 2], [8, 10, 1, 1, 3], [8, 10, 1, 1, 4], [8, 10, 1, 1, 5],
+    [10, 2, 1, 1, 0], [10, 2, 1, 1, 1], [10, 2, 1, 1, 2], [10, 2, 1, 1, 3], [10, 2, 1, 1, 4], [10, 2, 1, 1, 5],
+    [10, 10, 1, 1, 0], [10, 10, 1, 1, 1], [10, 10, 1, 1, 2], [10, 10, 1, 1, 3], [10, 10, 1, 1, 4], [10, 10, 1, 1, 5],
+    [12, 2, 1, 1, 0], [12, 2, 1, 1, 1], [12, 2, 1, 1, 2], [12, 2, 1, 1, 3], [12, 2, 1, 1, 4], [12, 2, 1, 1, 5],
+    [12, 10, 1, 1, 0], [12, 10, 1, 1, 1], [12, 10, 1, 1, 2], [12, 10, 1, 1, 3], [12, 10, 1, 1, 4], [12, 10, 1, 1, 5],
+  ],
+  // The dominoes: six capped pairs of piles in two columns, three tall piles between them
+  dominoes: [
+    [0, 0, 1, 1, 0], [0, 0, 1, 1, 1], [0, 0, 1, 1, 2], [0, 0, 1, 1, 3], [0, 0, 1, 1, 4],
+    [2, 0, 1, 1, 0], [2, 0, 1, 1, 1], [2, 0, 1, 1, 2], [2, 0, 1, 1, 3], [2, 0, 1, 1, 4],
+    [1, 0, 1, 1, 5],
+    [8, 0, 1, 1, 0], [8, 0, 1, 1, 1], [8, 0, 1, 1, 2], [8, 0, 1, 1, 3], [8, 0, 1, 1, 4],
+    [10, 0, 1, 1, 0], [10, 0, 1, 1, 1], [10, 0, 1, 1, 2], [10, 0, 1, 1, 3], [10, 0, 1, 1, 4],
+    [9, 0, 1, 1, 5],
+    [0, 5, 1, 1, 0], [0, 5, 1, 1, 1], [0, 5, 1, 1, 2], [0, 5, 1, 1, 3], [0, 5, 1, 1, 4],
+    [2, 5, 1, 1, 0], [2, 5, 1, 1, 1], [2, 5, 1, 1, 2], [2, 5, 1, 1, 3], [2, 5, 1, 1, 4],
+    [1, 5, 1, 1, 5],
+    [8, 5, 1, 1, 0], [8, 5, 1, 1, 1], [8, 5, 1, 1, 2], [8, 5, 1, 1, 3], [8, 5, 1, 1, 4],
+    [10, 5, 1, 1, 0], [10, 5, 1, 1, 1], [10, 5, 1, 1, 2], [10, 5, 1, 1, 3], [10, 5, 1, 1, 4],
+    [9, 5, 1, 1, 5],
+    [0, 10, 1, 1, 0], [0, 10, 1, 1, 1], [0, 10, 1, 1, 2], [0, 10, 1, 1, 3], [0, 10, 1, 1, 4],
+    [2, 10, 1, 1, 0], [2, 10, 1, 1, 1], [2, 10, 1, 1, 2], [2, 10, 1, 1, 3], [2, 10, 1, 1, 4],
+    [1, 10, 1, 1, 5],
+    [8, 10, 1, 1, 0], [8, 10, 1, 1, 1], [8, 10, 1, 1, 2], [8, 10, 1, 1, 3], [8, 10, 1, 1, 4],
+    [10, 10, 1, 1, 0], [10, 10, 1, 1, 1], [10, 10, 1, 1, 2], [10, 10, 1, 1, 3], [10, 10, 1, 1, 4],
+    [9, 10, 1, 1, 5],
+    [6, 2, 1, 1, 0], [6, 2, 1, 1, 1], [6, 2, 1, 1, 2], [6, 2, 1, 1, 3], [6, 2, 1, 1, 4], [6, 2, 1, 1, 5],
+    [6, 8, 1, 1, 0], [6, 8, 1, 1, 1], [6, 8, 1, 1, 2], [6, 8, 1, 1, 3], [6, 8, 1, 1, 4], [6, 8, 1, 1, 5],
+    [6, 13, 1, 1, 0], [6, 13, 1, 1, 1], [6, 13, 1, 1, 2], [6, 13, 1, 1, 3], [6, 13, 1, 1, 4], [6, 13, 1, 1, 5],
+  ],
+  // The anchor: a ring and a stock at the top, a shank of piles, two arms and their flukes
+  anchor: [
+    [6, 0, 1, 1, 0], [6, 0, 1, 1, 1], [6, 0, 1, 1, 2], [6, 0, 1, 1, 3], [6, 0, 1, 1, 4], [6, 0, 1, 1, 5],
+    [2, 3, 1, 1, 0], [2, 3, 1, 1, 1], [2, 3, 1, 1, 2], [2, 3, 1, 1, 3], [2, 3, 1, 1, 4], [2, 3, 1, 1, 5],
+    [10, 3, 1, 1, 0], [10, 3, 1, 1, 1], [10, 3, 1, 1, 2], [10, 3, 1, 1, 3], [10, 3, 1, 1, 4], [10, 3, 1, 1, 5],
+    [6, 4, 1, 1, 0], [6, 4, 1, 1, 1], [6, 4, 1, 1, 2], [6, 4, 1, 1, 3], [6, 4, 1, 1, 4], [6, 4, 1, 1, 5],
+    [6, 8, 1, 1, 0], [6, 8, 1, 1, 1], [6, 8, 1, 1, 2], [6, 8, 1, 1, 3], [6, 8, 1, 1, 4], [6, 8, 1, 1, 5],
+    [6, 12, 1, 1, 0], [6, 12, 1, 1, 1], [6, 12, 1, 1, 2], [6, 12, 1, 1, 3], [6, 12, 1, 1, 4], [6, 12, 1, 1, 5],
+    [0, 9, 1, 1, 0], [0, 9, 1, 1, 1], [0, 9, 1, 1, 2], [0, 9, 1, 1, 3], [0, 9, 1, 1, 4], [0, 9, 1, 1, 5],
+    [12, 9, 1, 1, 0], [12, 9, 1, 1, 1], [12, 9, 1, 1, 2], [12, 9, 1, 1, 3], [12, 9, 1, 1, 4], [12, 9, 1, 1, 5],
+    [2, 13, 1, 1, 0], [2, 13, 1, 1, 1], [2, 13, 1, 1, 2], [2, 13, 1, 1, 3], [2, 13, 1, 1, 4], [2, 13, 1, 1, 5],
+    [10, 13, 1, 1, 0], [10, 13, 1, 1, 1], [10, 13, 1, 1, 2], [10, 13, 1, 1, 3], [10, 13, 1, 1, 4], [10, 13, 1, 1, 5],
+    [2, 7, 1, 1, 0], [2, 7, 1, 1, 1], [2, 7, 1, 1, 2], [2, 7, 1, 1, 3], [2, 7, 1, 1, 4], [2, 7, 1, 1, 5],
+    [10, 7, 1, 1, 0], [10, 7, 1, 1, 1], [10, 7, 1, 1, 2], [10, 7, 1, 1, 3], [10, 7, 1, 1, 4], [10, 7, 1, 1, 5],
+  ],
+  // The fort: two capped keeps at the top, three tall posts across the middle, a capped keep below
+  fort: [
+    [0, 0, 1, 1, 0], [0, 0, 1, 1, 1], [0, 0, 1, 1, 2], [0, 0, 1, 1, 3], [0, 0, 1, 1, 4],
+    [2, 0, 1, 1, 0], [2, 0, 1, 1, 1], [2, 0, 1, 1, 2], [2, 0, 1, 1, 3], [2, 0, 1, 1, 4],
+    [0, 2, 1, 1, 0], [0, 2, 1, 1, 1], [0, 2, 1, 1, 2], [0, 2, 1, 1, 3], [0, 2, 1, 1, 4],
+    [2, 2, 1, 1, 0], [2, 2, 1, 1, 1], [2, 2, 1, 1, 2], [2, 2, 1, 1, 3], [2, 2, 1, 1, 4],
+    [1, 1, 1, 1, 5],
+    [8, 0, 1, 1, 0], [8, 0, 1, 1, 1], [8, 0, 1, 1, 2], [8, 0, 1, 1, 3], [8, 0, 1, 1, 4],
+    [10, 0, 1, 1, 0], [10, 0, 1, 1, 1], [10, 0, 1, 1, 2], [10, 0, 1, 1, 3], [10, 0, 1, 1, 4],
+    [8, 2, 1, 1, 0], [8, 2, 1, 1, 1], [8, 2, 1, 1, 2], [8, 2, 1, 1, 3], [8, 2, 1, 1, 4],
+    [10, 2, 1, 1, 0], [10, 2, 1, 1, 1], [10, 2, 1, 1, 2], [10, 2, 1, 1, 3], [10, 2, 1, 1, 4],
+    [9, 1, 1, 1, 5],
+    [0, 6, 1, 1, 0], [0, 6, 1, 1, 1], [0, 6, 1, 1, 2], [0, 6, 1, 1, 3], [0, 6, 1, 1, 4], [0, 6, 1, 1, 5],
+    [6, 6, 1, 1, 0], [6, 6, 1, 1, 1], [6, 6, 1, 1, 2], [6, 6, 1, 1, 3], [6, 6, 1, 1, 4], [6, 6, 1, 1, 5],
+    [12, 6, 1, 1, 0], [12, 6, 1, 1, 1], [12, 6, 1, 1, 2], [12, 6, 1, 1, 3], [12, 6, 1, 1, 4], [12, 6, 1, 1, 5],
+    [4, 10, 1, 1, 0], [4, 10, 1, 1, 1], [4, 10, 1, 1, 2], [4, 10, 1, 1, 3], [4, 10, 1, 1, 4],
+    [6, 10, 1, 1, 0], [6, 10, 1, 1, 1], [6, 10, 1, 1, 2], [6, 10, 1, 1, 3], [6, 10, 1, 1, 4],
+    [4, 12, 1, 1, 0], [4, 12, 1, 1, 1], [4, 12, 1, 1, 2], [4, 12, 1, 1, 3], [4, 12, 1, 1, 4],
+    [6, 12, 1, 1, 0], [6, 12, 1, 1, 1], [6, 12, 1, 1, 2], [6, 12, 1, 1, 3], [6, 12, 1, 1, 4],
+    [5, 11, 1, 1, 5],
+  ],
+  // The tree: three capped groups as its crown, a trunk of two piles, two roots
+  tree: [
+    [2, 0, 1, 1, 0], [2, 0, 1, 1, 1], [2, 0, 1, 1, 2], [2, 0, 1, 1, 3], [2, 0, 1, 1, 4],
+    [4, 0, 1, 1, 0], [4, 0, 1, 1, 1], [4, 0, 1, 1, 2], [4, 0, 1, 1, 3], [4, 0, 1, 1, 4],
+    [2, 2, 1, 1, 0], [2, 2, 1, 1, 1], [2, 2, 1, 1, 2], [2, 2, 1, 1, 3], [2, 2, 1, 1, 4],
+    [4, 2, 1, 1, 0], [4, 2, 1, 1, 1], [4, 2, 1, 1, 2], [4, 2, 1, 1, 3], [4, 2, 1, 1, 4],
+    [3, 1, 1, 1, 5],
     [6, 0, 1, 1, 0], [6, 0, 1, 1, 1], [6, 0, 1, 1, 2], [6, 0, 1, 1, 3], [6, 0, 1, 1, 4],
-    [4, 2, 1, 1, 0], [4, 2, 1, 1, 1], [4, 2, 1, 1, 2], [4, 2, 1, 1, 3],
-    [8, 2, 1, 1, 0], [8, 2, 1, 1, 1], [8, 2, 1, 1, 2], [8, 2, 1, 1, 3],
-    [2, 4, 1, 1, 0], [2, 4, 1, 1, 1], [2, 4, 1, 1, 2], [2, 4, 1, 1, 3],
-    [10, 4, 1, 1, 0], [10, 4, 1, 1, 1], [10, 4, 1, 1, 2], [10, 4, 1, 1, 3],
-    [0, 6, 1, 1, 0], [0, 6, 1, 1, 1], [0, 6, 1, 1, 2],
-    [12, 6, 1, 1, 0], [12, 6, 1, 1, 1], [12, 6, 1, 1, 2],
-    [6, 7, 1, 1, 0], [6, 7, 1, 1, 1], [6, 7, 1, 1, 2], [6, 7, 1, 1, 3],
-    [3, 11, 4, 2, 0], [4, 12, 3, 1, 1],
+    [8, 0, 1, 1, 0], [8, 0, 1, 1, 1], [8, 0, 1, 1, 2], [8, 0, 1, 1, 3], [8, 0, 1, 1, 4],
+    [6, 2, 1, 1, 0], [6, 2, 1, 1, 1], [6, 2, 1, 1, 2], [6, 2, 1, 1, 3], [6, 2, 1, 1, 4],
+    [8, 2, 1, 1, 0], [8, 2, 1, 1, 1], [8, 2, 1, 1, 2], [8, 2, 1, 1, 3], [8, 2, 1, 1, 4],
+    [7, 1, 1, 1, 5],
+    [4, 4, 1, 1, 0], [4, 4, 1, 1, 1], [4, 4, 1, 1, 2], [4, 4, 1, 1, 3], [4, 4, 1, 1, 4],
+    [6, 4, 1, 1, 0], [6, 4, 1, 1, 1], [6, 4, 1, 1, 2], [6, 4, 1, 1, 3], [6, 4, 1, 1, 4],
+    [4, 6, 1, 1, 0], [4, 6, 1, 1, 1], [4, 6, 1, 1, 2], [4, 6, 1, 1, 3], [4, 6, 1, 1, 4],
+    [6, 6, 1, 1, 0], [6, 6, 1, 1, 1], [6, 6, 1, 1, 2], [6, 6, 1, 1, 3], [6, 6, 1, 1, 4],
+    [5, 5, 1, 1, 5],
+    [5, 9, 1, 1, 0], [5, 9, 1, 1, 1], [5, 9, 1, 1, 2], [5, 9, 1, 1, 3], [5, 9, 1, 1, 4],
+    [1, 12, 1, 1, 0], [1, 12, 1, 1, 1], [1, 12, 1, 1, 2], [1, 12, 1, 1, 3], [1, 12, 1, 1, 4],
+    [9, 12, 1, 1, 0], [9, 12, 1, 1, 1], [9, 12, 1, 1, 2], [9, 12, 1, 1, 3], [9, 12, 1, 1, 4],
+    [5, 13, 1, 1, 0], [5, 13, 1, 1, 1], [5, 13, 1, 1, 2], [5, 13, 1, 1, 3], [5, 13, 1, 1, 4], [5, 13, 1, 1, 5],
   ],
 });
 
-// The thirty stages of the curve, the table of section 5 row by row: the
-// board by its name, the kinds, maxLoad, dig and hidden.
+// The thirty-eight stages of the curve, the table of section 5 row by row:
+// the board by its name, the kinds, maxLoad, dig and hidden.
 export const ladder = freeze([
   { board: "lowTowers", kinds: 6, maxLoad: 3, dig: 0, hidden: 0 }, // 1
   { board: "cross", kinds: 8, maxLoad: 4, dig: 0, hidden: 0 },
@@ -224,39 +290,46 @@ export const ladder = freeze([
   { board: "diamond", kinds: 10, maxLoad: 5, dig: 0.3, hidden: 0 },
   { board: "hourglass", kinds: 10, maxLoad: 5, dig: 0, hidden: 0 }, // 5
   { board: "ring", kinds: 11, maxLoad: 5, dig: 0.3, hidden: 0 },
-  { board: "arch", kinds: 11, maxLoad: 5, dig: 0, hidden: 0 },
-  { board: "crown", kinds: 12, maxLoad: 6, dig: 0, hidden: 0 },
-  { board: "heart", kinds: 12, maxLoad: 6, dig: 0, hidden: 0 },
-  { board: "arch", kinds: 14, maxLoad: 6, dig: 0, hidden: 0 }, // 10
-  { board: "crown", kinds: 14, maxLoad: 6, dig: 0.3, hidden: 0 },
-  { board: "heart", kinds: 14, maxLoad: 6, dig: 0, hidden: 0 },
-  { board: "arch", kinds: 14, maxLoad: 6, dig: 0.3, hidden: 0 },
-  { board: "crown", kinds: 14, maxLoad: 6, dig: 0.9, hidden: 0 },
-  { board: "heart", kinds: 14, maxLoad: 6, dig: 0.3, hidden: 0 }, // 15
-  { board: "well", kinds: 14, maxLoad: 6, dig: 0.6, hidden: 0 }, // 16: piles and small groups from here on
-  { board: "castle", kinds: 14, maxLoad: 6, dig: 0.8, hidden: 0.15 }, // 17: the first hidden tiles
-  { board: "hills", kinds: 14, maxLoad: 6, dig: 0.9, hidden: 0.3 },
-  { board: "stairs", kinds: 14, maxLoad: 6, dig: 0.2, hidden: 0.3 },
-  { board: "lanterns", kinds: 14, maxLoad: 6, dig: 0.5, hidden: 0.3 }, // 20
-  { board: "comb", kinds: 14, maxLoad: 6, dig: 0.6, hidden: 0.3 },
-  { board: "candles", kinds: 14, maxLoad: 6, dig: 0, hidden: 0.3 },
-  { board: "necklace", kinds: 14, maxLoad: 6, dig: 0.1, hidden: 0.3 },
-  { board: "stairs", kinds: 14, maxLoad: 6, dig: 0.6, hidden: 0.3 },
-  { board: "flower", kinds: 14, maxLoad: 6, dig: 0, hidden: 0.3 }, // 25
-  { board: "arrow", kinds: 14, maxLoad: 6, dig: 0.3, hidden: 0.3 },
-  { board: "candles", kinds: 14, maxLoad: 6, dig: 0.25, hidden: 0.3 },
-  { board: "stairs", kinds: 14, maxLoad: 6, dig: 0.9, hidden: 0.45 },
-  { board: "necklace", kinds: 14, maxLoad: 6, dig: 0.5, hidden: 0.45 },
-  { board: "flower", kinds: 14, maxLoad: 6, dig: 0.3, hidden: 0.45 }, // 30
+  { board: "arch", kinds: 11, maxLoad: 5, dig: 0.3, hidden: 0.4 }, // 7: the first hidden tiles
+  { board: "crown", kinds: 12, maxLoad: 6, dig: 0.9, hidden: 0.5 },
+  { board: "heart", kinds: 12, maxLoad: 6, dig: 0, hidden: 0.5 },
+  { board: "arch", kinds: 14, maxLoad: 6, dig: 0, hidden: 0.5 }, // 10
+  { board: "crown", kinds: 14, maxLoad: 6, dig: 0.9, hidden: 0.5 },
+  { board: "heart", kinds: 14, maxLoad: 6, dig: 0, hidden: 0.5 },
+  { board: "arch", kinds: 14, maxLoad: 6, dig: 0.6, hidden: 0.5 },
+  { board: "crown", kinds: 14, maxLoad: 6, dig: 0.9, hidden: 0.6 },
+  { board: "heart", kinds: 14, maxLoad: 6, dig: 0.3, hidden: 0.6 }, // 15
+  { board: "well", kinds: 14, maxLoad: 6, dig: 0.4, hidden: 0.6 }, // 16: piles and small groups from here on
+  { board: "hills", kinds: 14, maxLoad: 6, dig: 0.2, hidden: 0.8 },
+  { board: "castle", kinds: 14, maxLoad: 6, dig: 0.4, hidden: 0.8 },
+  { board: "stairs", kinds: 14, maxLoad: 6, dig: 0.2, hidden: 0.8 },
+  { board: "hills", kinds: 14, maxLoad: 6, dig: 0.8, hidden: 0.8 }, // 20
+  { board: "castle", kinds: 14, maxLoad: 6, dig: 0.8, hidden: 0.8 },
+  { board: "necklace", kinds: 14, maxLoad: 6, dig: 0.4, hidden: 0.8 },
+  { board: "stairs", kinds: 14, maxLoad: 6, dig: 1, hidden: 0.8 },
+  { board: "flower", kinds: 14, maxLoad: 6, dig: 0.6, hidden: 0.8 },
+  { board: "necklace", kinds: 14, maxLoad: 6, dig: 1, hidden: 0.8 }, // 25
+  { board: "candles", kinds: 14, maxLoad: 6, dig: 1, hidden: 0.8 },
+  { board: "flower", kinds: 14, maxLoad: 6, dig: 1, hidden: 0.8 },
+  { board: "fence", kinds: 14, maxLoad: 6, dig: 0.6, hidden: 0.8 }, // 28: the tall boards come in
+  { board: "dominoes", kinds: 14, maxLoad: 6, dig: 0.8, hidden: 0.8 },
+  { board: "anchor", kinds: 14, maxLoad: 6, dig: 0.8, hidden: 0.8 }, // 30
+  { board: "fort", kinds: 14, maxLoad: 6, dig: 0.6, hidden: 0.8 },
+  { board: "fence", kinds: 14, maxLoad: 6, dig: 0.4, hidden: 0.8 },
+  { board: "dominoes", kinds: 14, maxLoad: 6, dig: 0.6, hidden: 0.8 },
+  { board: "tree", kinds: 14, maxLoad: 6, dig: 0.8, hidden: 1 }, // 34: every covered tile hidden from here on
+  { board: "fence", kinds: 14, maxLoad: 6, dig: 0.8, hidden: 1 }, // 35
+  { board: "dominoes", kinds: 14, maxLoad: 6, dig: 1, hidden: 1 },
+  { board: "fort", kinds: 14, maxLoad: 6, dig: 0.8, hidden: 1 },
+  { board: "anchor", kinds: 14, maxLoad: 6, dig: 1, hidden: 1 }, // 38
 ]);
 
-// From stage 31 on: these four boards come round, each with its own dig, 14
-// kinds, maxLoad 6 and hidden 0.45.
+// From stage 39 on: these three boards come round, each with its own dig, 14
+// kinds, maxLoad 6 and every covered tile hidden.
 const round = freeze([
-  { board: "arrow", dig: 0.6 },
-  { board: "candles", dig: 0.4 },
-  { board: "necklace", dig: 0.6 },
-  { board: "flower", dig: 0.3 },
+  { board: "dominoes", dig: 1 },
+  { board: "fort", dig: 1 },
+  { board: "anchor", dig: 1 },
 ]);
 
 // A row of the table as an entry of stageFor, with the blocks of its board.
@@ -265,10 +338,10 @@ const entryOf = ({ board, kinds, maxLoad, dig, hidden }) => freeze({ blocks: boa
 const entries = freeze(ladder.map(entryOf));
 
 // The entry { blocks, kinds, maxLoad, dig, hidden } for stage n, a whole
-// number from 1. Up to stage 30 it is row n of the ladder. From stage 31 on
-// it is place (n - 31) mod 4 of the round above, with hidden 0.45.
+// number from 1. Up to stage 38 it is row n of the ladder. From stage 39 on
+// it is place (n - 39) mod 3 of the round above, with hidden 1.
 export function stageFor(n) {
   if (n <= entries.length) return entries[n - 1];
-  const { board, dig } = round[(n - 31) % round.length];
-  return entryOf({ board, kinds: 14, maxLoad: 6, dig, hidden: 0.45 });
+  const { board, dig } = round[(n - 39) % round.length];
+  return entryOf({ board, kinds: 14, maxLoad: 6, dig, hidden: 1 });
 }

@@ -1669,7 +1669,11 @@ window.addEventListener("resize", () => {
 // higher of the two; the look comes with both theme-color tags, the switches
 // are handed to sound.js; and a game that is not the same as the one on
 // screen is brought back as at the start, after whatever moves has stopped,
-// without the ring. Nothing is saved here.
+// without the ring, when it fits this page's board. A game kept by another
+// version on a board this version does not have under that stage is left
+// alone: dealing it afresh would keep a game the other page cannot use in
+// turn, and two such pages would deal again and again (design v2.4). Nothing
+// is saved here.
 function takeOver() {
   const kept = load(storage);
   reached = Math.max(reached, kept.reached);
@@ -1688,7 +1692,7 @@ function takeOver() {
     makePictures(true);
   }
   drawSwitches();
-  if (kept.game && JSON.stringify(kept.game) !== JSON.stringify(game)) {
+  if (kept.game && JSON.stringify(kept.game) !== JSON.stringify(game) && fitsStage(kept.game, slotsFromBlocks(stageFor(kept.game.stage).blocks))) {
     clearAll();
     ringId = null;
     bringBack(kept.game);

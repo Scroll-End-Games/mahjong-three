@@ -20,7 +20,7 @@ const homeKept = "Play from the home screen: your game is kept there, even after
 
 export const texts = freeze({
   name: "Mahjong Three",
-  version: "0.2.0",
+  version: "0.3.0",
 
   // the header and the helpers
   stage: "Stage",
@@ -39,7 +39,7 @@ export const texts = freeze({
     "Tap a light tile to move it into the tray.",
     "Three the same in the tray disappear.",
     "Clear the board before the tray fills up.",
-    "From stage 17 some tiles hide their picture until they are free.",
+    "From stage 7 some tiles hide their picture until they are free.",
   ],
   // the fifth line of How to play on an iPhone or an iPad in the browser
   homeKept,
