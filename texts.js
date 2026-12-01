@@ -2,7 +2,9 @@
 // sections 2 and 8). app.js puts them into the page with textContent, never
 // as markup. The pictures' names, which a tile carries as its label, are in
 // tiles.js (section 6). The data is frozen, so no code can change a word by
-// mistake. Nothing is imported.
+// mistake. Nothing is imported. screenLines, at the end, picks the lines of
+// How to play and the how-tos of the menu for where the game runs
+// (design-v2_6.md, section 8; task 17).
 
 function freeze(value) {
   if (value !== null && typeof value === "object") {
@@ -20,7 +22,7 @@ const homeKept = "Play from the home screen: your game is kept there, even after
 
 export const texts = freeze({
   name: "Mahjong Three",
-  version: "0.3.0",
+  version: "0.3.1",
 
   // the header and the helpers
   stage: "Stage",
@@ -64,3 +66,19 @@ export const texts = freeze({
   turnUpright: "Turn your phone upright to play.",
   zoomOut: "Zoom out to make room for this stage.",
 });
+
+// The lines of How to play and the how-tos of the menu's "Add to home screen"
+// for where the game runs (design-v2_6.md, section 8). `where` says whether it
+// runs on an iPhone or an iPad (iphone), from the home screen (standalone),
+// inside another site's frame (framed), or inside the Android or the Windows
+// app (app). How to play is the four lines, and on an iPhone or an iPad in the
+// browser, not inside a frame, homeKept fifth. The how-tos are the two of
+// today, the iPhone's first on an iPhone; or null inside a frame or an app,
+// where adding to the home screen would add another site's page or the app has
+// its own icon already, so the menu leaves the row out (decisions 23 and 27).
+// The words are given, never changed.
+export function screenLines(words, { iphone = false, standalone = false, framed = false, app = false } = {}) {
+  const howto = iphone && !standalone && !framed ? [...words.howToPlayLines, words.homeKept] : [...words.howToPlayLines];
+  const home = framed || app ? null : iphone ? [words.homeIphone, words.homeAndroid] : [words.homeAndroid, words.homeIphone];
+  return { howto, home };
+}

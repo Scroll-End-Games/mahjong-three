@@ -48,7 +48,7 @@ import {
 import { buzz, setSwitches, sfx, wake } from "./sound.js";
 import { stageFor } from "./stages.js";
 import { KEY, load, save } from "./store.js";
-import { texts } from "./texts.js";
+import { screenLines, texts } from "./texts.js";
 import { tiles } from "./tiles.js";
 
 // Sizes of section 6, in CSS pixels. The cell of the board is core.js's cellFor.
@@ -215,6 +215,26 @@ function onIphone() {
   return /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1);
 }
 
+// Inside another site's frame, as itch.io shows the game (section 8): the
+// page's window is not the top one. The other site is only compared, never
+// read; a browser that refuses the question counts as no frame.
+function inFrame() {
+  try {
+    return window.self !== window.top;
+  } catch (error) {
+    return false;
+  }
+}
+
+// Inside one of the two apps (section 10): the Android app shows the game from
+// its own address; the Windows app runs it as an installed app on a computer,
+// neither an Android phone nor an iPhone or iPad.
+function inApp() {
+  if (location.origin === "https://appassets.androidplatform.net") return true;
+  const computer = !/Android/i.test(navigator.userAgent) && !onIphone();
+  return computer && window.matchMedia("(display-mode: standalone)").matches;
+}
+
 // Puts every word into the page, once, with textContent.
 function fillWords() {
   document.querySelectorAll("[data-text]").forEach((el) => {
@@ -227,12 +247,19 @@ function fillWords() {
   // iPhone or an iPad in the browser a fifth that says the game is kept on the
   // home screen (section 8). Safari deletes a site's saved data after a week of
   // Safari use without a visit, while the copy on the home screen, the only
-  // place where navigator.standalone is true, keeps its own.
-  const howto = onIphone() && navigator.standalone !== true ? [...texts.howToPlayLines, word("homeKept")] : texts.howToPlayLines;
-  fillLines(byId("howtoLines"), howto);
-  fillLines(byId("howtoPanelLines"), howto);
-  // The help that fits the phone comes first (section 8).
-  fillLines(byId("homeLines"), onIphone() ? [word("homeIphone"), word("homeAndroid")] : [word("homeAndroid"), word("homeIphone")]);
+  // place where navigator.standalone is true, keeps its own. Inside another
+  // site's frame that fifth line is left out, and inside a frame or an app the
+  // menu's "Add to home screen" and its how-tos too (screenLines, texts.js).
+  const lines = screenLines(texts, { iphone: onIphone(), standalone: navigator.standalone === true, framed: inFrame(), app: inApp() });
+  fillLines(byId("howtoLines"), lines.howto);
+  fillLines(byId("howtoPanelLines"), lines.howto);
+  // The help that fits the phone comes first (section 8); where it has no
+  // place, the row and its list are hidden.
+  if (lines.home) fillLines(byId("homeLines"), lines.home);
+  else {
+    byId("mHome").hidden = true;
+    byId("homeLines").hidden = true;
+  }
   byId("version").textContent = `${word("name")} ${word("version")}`;
 }
 
