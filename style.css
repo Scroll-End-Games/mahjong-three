@@ -1,7 +1,7 @@
 /* Mahjong Three: the look, Paper cut in light and dark (design-v1_5.md, sections 6 and 7).
    Every colour and shadow comes from the variables below, and so does every time of a move.
-   The light values sit on :root; the dark values come twice, in two blocks that are the same:
-   for a phone in dark mode (unless the player chose light), and for the player's choice "dark". */
+   The light values sit on :root, and the game starts in them on every phone, also one in dark mode
+   (design-v2_9.md, section 7); the dark values sit on :root[data-look="dark"], the player's choice. */
 
 :root {
   --table: #E6ECF2;
@@ -98,60 +98,6 @@
   --t-press: 80ms;
   --t-switch: 200ms;
   --t-look: 350ms;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-look="light"]) {
-    --table: #161E26;
-    --face: #CED5DC;
-    --face-hi: #E9ECEF;
-    --face-lo: #C9D1D8;
-    --edge-hi: #A9B2BC;
-    --edge: #8C97A3;
-    --edge-lo: #9CA6B1;
-    --drop: rgba(0, 0, 0, 0.5);
-    --veil: rgba(8, 14, 19, 0.33);
-    --ink: #D8DEE5;
-    --soft: #939EAA;
-    --ink-28: rgba(216, 222, 229, 0.28);
-    --ink-11: rgba(216, 222, 229, 0.11);
-    --track: #0A1219;
-    --fill: #E1514E;
-    --tray: #0A1219;
-    --slot: #222B35;
-    --warn-slot: #47363C;
-    --warn-ring: rgba(225, 81, 78, 0.75);
-    --btn: #343A38;
-    --btn-edge: #23845A;
-    --btn-ink: #D8DEE5;
-    --icon: #4EBD87;
-    --badge: #F2BD2E;
-    --badge-ink: #161E26;
-    --badge-65: #876815;
-    --badge-72: #9C791A;
-    --badge-78: #AE871E;
-    --panel: #222B35;
-    --scrim: rgba(5, 8, 11, 0.6);
-    --conf-black: #2C353E;
-    --pic-red: #B02F31;
-    --pic-red-deep: #6C191A;
-    --pic-red-lite: #DB918B;
-    --pic-blue: #1A5BC5;
-    --pic-blue-deep: #0C3579;
-    --pic-blue-lite: #82A6E3;
-    --pic-yellow: #A37A00;
-    --pic-yellow-deep: #634900;
-    --pic-yellow-lite: #CCB586;
-    --pic-green: #078253;
-    --pic-green-deep: #024E30;
-    --pic-green-lite: #88BA9D;
-    --pic-black: #161E26;
-    --pic-black-deep: #0B1116;
-    --pic-black-lite: #4E555C;
-    --shine: rgba(255, 255, 255, 0.42);
-    --shade: rgba(0, 0, 0, 0.2);
-    color-scheme: dark;
-  }
 }
 
 :root[data-look="dark"] {

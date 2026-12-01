@@ -113,7 +113,6 @@ const lostUndo = byId("pUndo");
 const lostAside = byId("pAside");
 const switches = { sound: byId("swSound"), vibration: byId("swVibration"), dark: byId("swDark") };
 const themeTags = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
-const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 // a phone or a tablet held sideways: wider than high, with a touch screen as its pointer
 const sidewaysQuery = window.matchMedia("(orientation: landscape) and (pointer: coarse)");
 
@@ -159,7 +158,7 @@ const saved = load(storage);
 // inline script in index.html set it from the same saved field before the
 // page was drawn (section 7), so the switch shows the look on screen.
 let reached = saved.reached; // the highest stage reached
-let look = ["light", "dark"].includes(root.getAttribute("data-look")) ? root.getAttribute("data-look") : null; // null: follow the phone
+let look = ["light", "dark"].includes(root.getAttribute("data-look")) ? root.getAttribute("data-look") : null; // null: none chosen, so light
 let sound = saved.sound;
 let vibration = saved.vibration;
 setSwitches(sound, vibration); // sound.js follows both switches from the start (section 9)
@@ -729,8 +728,9 @@ function drawOverlays() {
   scrim.classList.toggle("on", menuOpen || panel !== null);
 }
 
-// The look on screen: the one chosen, or else the phone's own.
-const lookOnScreen = () => look || (darkQuery.matches ? "dark" : "light");
+// The look on screen: the one chosen, or else the light look, also on a phone
+// in dark mode (design-v2_9.md, section 7).
+const lookOnScreen = () => look || "light";
 
 function drawSwitches() {
   switches.sound.setAttribute("aria-checked", String(sound));
@@ -1611,8 +1611,8 @@ byId("mRestart").addEventListener("click", () => {
 // off stops its sounds or buzzes from that moment (section 9). The switch
 // Sound plays its "button" before it changes, so turning sound off clicks and
 // turning it on is silent; turning Vibration on buzzes 20 ms once, as a
-// sample. Dark look sets the look on <html>, and both theme-color tags take
-// the table colour of the look now on screen, read from --table (section 7).
+// sample. Dark look sets the look on <html>, and the theme-color tag takes the
+// table colour of the look now on screen, read from --table (section 7).
 switches.sound.addEventListener("click", () => {
   sfx("button");
   sound = !sound;
@@ -1648,18 +1648,6 @@ switches.dark.addEventListener("click", () => {
   drawSwitches();
   keep();
 });
-// While no look is chosen, the switch and the pictures follow the phone's own
-// setting.
-const phoneLook = () => {
-  if (!look) {
-    relook();
-    makePictures(true);
-  }
-  drawSwitches();
-};
-if (darkQuery.addEventListener) darkQuery.addEventListener("change", phoneLook);
-else if (darkQuery.addListener) darkQuery.addListener(phoneLook);
-
 // When the window's size changes, everything is measured again and every tile
 // is placed again at once, without moving: a flight or a drop that is still
 // running ends now (a flight's landing still counts), and the tile shows at
@@ -1693,7 +1681,7 @@ window.addEventListener("resize", () => {
 // something, this page takes over what is kept, read through load and its
 // checks, so that its next tap goes on from the newest game and never writes
 // an older game, look or switch over a newer one. The stage reached takes the
-// higher of the two; the look comes with both theme-color tags, the switches
+// higher of the two; the look comes with the theme-color tag, the switches
 // are handed to sound.js; and a game that is not the same as the one on
 // screen is brought back as at the start, after whatever moves has stopped,
 // without the ring, when it fits this page's board. A game kept by another

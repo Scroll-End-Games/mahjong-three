@@ -5,11 +5,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mahjong Three</title>
-  <meta name="theme-color" content="#E6ECF2" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#161E26" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#E6ECF2">
   <script>
-    // The look the player chose with the switch in the menu, set before the
-    // page is drawn so the wrong look never flashes (design-v1_2.md, section 7).
+    // The game starts in the light look on every phone (design-v2_9.md,
+    // section 7). The look the player chose with the switch in the menu is set
+    // before the page is drawn, so the wrong look never flashes; with the dark
+    // look the browser's bar takes the dark table colour too.
     // Nothing happens when no look is saved or the storage is missing or broken.
     (function () {
       try {
@@ -17,15 +18,9 @@
         var look = saved && saved.look;
         if (look !== "light" && look !== "dark") return;
         document.documentElement.setAttribute("data-look", look);
-        var tags = document.querySelectorAll('meta[name="theme-color"]');
-        var color = "";
-        for (var i = 0; i < tags.length; i += 1) {
-          if ((tags[i].getAttribute("media") || "").indexOf(look) !== -1) color = tags[i].getAttribute("content");
-        }
-        if (!color) return;
-        for (var j = 0; j < tags.length; j += 1) tags[j].setAttribute("content", color);
+        if (look === "dark") document.querySelector('meta[name="theme-color"]').setAttribute("content", "#161E26");
       } catch (e) {
-        // no storage, or something broken in it: the game follows the phone
+        // no storage, or something broken in it: the game starts in the light look
       }
     })();
   </script>
