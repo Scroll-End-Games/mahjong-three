@@ -22,7 +22,7 @@ const homeKept = "Play from the home screen: your game is kept there, even after
 
 export const texts = freeze({
   name: "Mahjong Three",
-  version: "0.3.1",
+  version: "0.3.2",
 
   // the header and the helpers
   stage: "Stage",
@@ -81,4 +81,15 @@ export function screenLines(words, { iphone = false, standalone = false, framed 
   const howto = iphone && !standalone && !framed ? [...words.howToPlayLines, words.homeKept] : [...words.howToPlayLines];
   const home = framed || app ? null : iphone ? [words.homeIphone, words.homeAndroid] : [words.homeAndroid, words.homeIphone];
   return { howto, home };
+}
+
+// Whether the game runs inside one of its apps (design-v2_7.md, sections 8 and
+// 10): the Android app, which shows it from Android's address for an app's own
+// files; the download files for Windows and Linux, which serve it themselves at
+// port 58175 of the computer (Slatefall's files use 58174); and the Windows app,
+// an installed app (standalone) on a computer, neither an Android phone nor an
+// iPhone or iPad. `origin` is the page's own origin; nothing else is read.
+const APP_ORIGINS = Object.freeze(["https://appassets.androidplatform.net", "http://127.0.0.1:58175", "http://localhost:58175"]);
+export function inAppAt({ origin = "", computer = false, standalone = false } = {}) {
+  return APP_ORIGINS.includes(origin) || (computer && standalone);
 }

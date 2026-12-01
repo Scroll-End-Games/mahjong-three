@@ -48,7 +48,7 @@ import {
 import { buzz, setSwitches, sfx, wake } from "./sound.js";
 import { stageFor } from "./stages.js";
 import { KEY, load, save } from "./store.js";
-import { screenLines, texts } from "./texts.js";
+import { inAppAt, screenLines, texts } from "./texts.js";
 import { tiles } from "./tiles.js";
 
 // Sizes of section 6, in CSS pixels. The cell of the board is core.js's cellFor.
@@ -226,13 +226,13 @@ function inFrame() {
   }
 }
 
-// Inside one of the two apps (section 10): the Android app shows the game from
-// its own address; the Windows app runs it as an installed app on a computer,
-// neither an Android phone nor an iPhone or iPad.
+// Inside one of the apps (section 10): the Android app and the download files
+// for Windows and Linux, known by the page's own origin; the Windows app, an
+// installed app on a computer, neither an Android phone nor an iPhone or iPad
+// (inAppAt, texts.js).
 function inApp() {
-  if (location.origin === "https://appassets.androidplatform.net") return true;
   const computer = !/Android/i.test(navigator.userAgent) && !onIphone();
-  return computer && window.matchMedia("(display-mode: standalone)").matches;
+  return inAppAt({ origin: location.origin, computer, standalone: window.matchMedia("(display-mode: standalone)").matches });
 }
 
 // Puts every word into the page, once, with textContent.
