@@ -3,6 +3,10 @@
 <html lang="en" class="boot">
 <head>
   <meta charset="utf-8">
+  <!-- The lock (design-v2_10.md, section 2): only the game's own files may run, style or load here,
+       with the one inline script below named by its hash and the pictures the game draws itself
+       (blob:); no plugin, no other base address, and no other site. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bKVr39rwEN1+UUg6JgtmGwQmn+LVRbq9OHE7AuJeDFg='; img-src 'self' blob:; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mahjong Three</title>
   <meta name="theme-color" content="#E6ECF2">
@@ -102,7 +106,7 @@
     <div class="scrim" id="scrim"></div>
   </main>
 
-  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <svg class="paper-defs" width="0" height="0" aria-hidden="true" focusable="false">
     <defs><filter id="paper" x="-30%" y="-30%" width="160%" height="170%" color-interpolation-filters="sRGB"><feDropShadow dx="0.5" dy="1.1" stdDeviation="0.6" flood-color="#0B1118" flood-opacity="0.33"/></filter></defs>
   </svg>
 </body>

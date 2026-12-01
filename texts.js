@@ -22,7 +22,7 @@ const homeKept = "Play from the home screen: your game is kept there, even after
 
 export const texts = freeze({
   name: "Mahjong Three",
-  version: "0.3.4",
+  version: "0.3.5",
 
   // the header and the helpers
   stage: "Stage",

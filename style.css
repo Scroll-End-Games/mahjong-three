@@ -406,3 +406,7 @@ button { font-family: inherit; color: inherit; -webkit-appearance: none; appeara
 .stars { display: flex; justify-content: center; align-items: flex-end; gap: 6px; margin: 0 0 8px; }
 .stars svg { width: 40px; height: 40px; fill: var(--badge); stroke: var(--badge-65); stroke-width: 1.6; stroke-linejoin: round; }
 .stars svg:nth-child(2) { width: 52px; height: 52px; }
+
+/* The hidden SVG that holds the one paper filter (section 7): out of the flow, kept here and not in a
+   style attribute, which the page's lock refuses (design-v2_10.md, section 2). */
+.paper-defs { position: absolute; }
