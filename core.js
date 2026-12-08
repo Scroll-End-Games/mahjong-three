@@ -315,21 +315,182 @@ export function setAside(state) {
   };
 }
 
-// Hands the pictures of the board out again, every tile keeping its id and
-// its place (section 4). Returns { board, solution }: the board in the same
-// order with new kinds, and the ids in an order in which they can be tapped.
-//   1. A taking order for the board's tiles, as in step 1 of deal, with dig
-//      0. Its ids are the solution.
-//   2. The kinds on the board: first those with 2 tiles in the tray, then
-//      those with 1, then the rest; each group from the lowest kind up, then
-//      shuffled with `random`. Each kind is written down as often as it is
-//      on the board.
-//   3. The tiles of the taking order get the kinds of that list, one after
-//      another.
-// Tapping the solution in order first completes the kinds in the tray, so it
-// wins, unless the tray holds six tiles that all differ. The board and the
-// tray it was given are not changed.
-export function shuffleDeal(board, tray, random) {
+// Shuffle's dealing (section 4): every board tile keeps its id and its place,
+// and the pictures on the board are handed out again the way `deal` hands
+// them out, so that the board after a Shuffle is about as hard as a new deal
+// of its stage, and can still be won. `stage` gives the stage's maxLoad and
+// dig ({ maxLoad: 6, dig: 0 } when left out), `aside` the tiles set aside.
+// Returns { board, solution }: the board in the same order with new kinds,
+// and an order of ids, of board tiles and tiles set aside, which, tapped from
+// the tray as it is, empties the board, the tray and aside.
+//   1. A taking order for the board's tiles, as in step 1 of deal, with the
+//      stage's dig.
+//   2. Threes (dealFromTray): each kind in the tray completes its three with
+//      its tiles set aside, as far as they go, and then the board; tiles set
+//      aside that are left over make a three with tiles of the board; the
+//      rest of each kind on the board makes threes of its own. The threes
+//      that are not in the tray are the pool, shuffled with `random`.
+//   3. Kinds along that order, as in step 2 of deal, with a pretend tray that
+//      starts as the tray and holds at most the stage's maxLoad, or one tile
+//      more than the tray holds when that is more, and never more than 6.
+//      Tiles set aside go in as soon as their three is open and they fit.
+// When step 3 meets a dead end it starts again from step 1, up to 20 times,
+// and then hands the kinds out in runs, as Shuffle did up to version 0.3
+// (runsDeal). Either way a way to win exists, unless the tray holds six tiles
+// that all differ. The board, the tray and aside it was given are not changed.
+export function shuffleDeal(board, tray, random, stage = {}, aside = []) {
+  const { maxLoad = 6, dig = 0 } = stage;
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const order = takingOrder(board, random, dig);
+    const dealt = dealFromTray(order, tray, aside, maxLoad, random);
+    if (dealt && empties(dealt.solution, dealt.kindOf, tray, aside)) {
+      return { board: board.map((tile) => ({ ...tile, kind: dealt.kindOf.get(tile.id) })), solution: dealt.solution };
+    }
+  }
+  return runsDeal(board, tray, random, aside);
+}
+
+// Step 2 and 3 of shuffleDeal for one taking order. Returns { kindOf, solution },
+// kindOf a Map from a board tile's id to its new kind, or null at a dead end.
+function dealFromTray(order, tray, aside, maxLoad, random) {
+  const counted = (tiles) => {
+    const counts = new Map();
+    for (const tile of tiles) counts.set(tile.kind, (counts.get(tile.kind) || 0) + 1);
+    return counts;
+  };
+  const onBoard = counted(order);
+  const inTray = counted(tray);
+  const asideOf = new Map();
+  for (const tile of aside) asideOf.set(tile.kind, (asideOf.get(tile.kind) || []).concat([tile]));
+  const kinds = Array.from(new Set([...onBoard.keys(), ...inTray.keys(), ...asideOf.keys()])).sort((a, b) => a - b);
+
+  // A three: { kind, count: its tiles in the pretend tray, aside: its tiles
+  // set aside not yet tapped, board: its board tiles still to come }.
+  const open = [];
+  const pool = [];
+  for (const kind of kinds) {
+    let left = onBoard.get(kind) || 0;
+    const spare = (asideOf.get(kind) || []).slice();
+    const held = inTray.get(kind) || 0;
+    if (held > 0) {
+      const mine = spare.splice(0, Math.min(spare.length, 3 - held));
+      open.push({ kind, count: held, aside: mine, board: 3 - held - mine.length });
+      left -= 3 - held - mine.length;
+    }
+    if (spare.length > 2) return null;
+    if (spare.length > 0) {
+      pool.push({ kind, count: 0, aside: spare, board: 3 - spare.length });
+      left -= 3 - spare.length;
+    }
+    if (left < 0 || left % 3 !== 0) return null;
+    for (; left > 0; left -= 3) pool.push({ kind, count: 0, aside: [], board: 3 });
+  }
+  fisherYates(pool, random);
+
+  const limit = Math.min(TRAY_SIZE - 1, Math.max(maxLoad, tray.length + 1));
+  let load = tray.length;
+  const solution = [];
+  const kindOf = new Map();
+  const isOpen = (kind) => open.some((three) => three.kind === kind);
+  // The tiles set aside of an open three go in when they fit: all of them
+  // when they complete it (the last one makes three, so the tray holds one
+  // fewer than it would), else as soon as the tray has room for them.
+  const settle = () => {
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const three of open) {
+        const n = three.aside.length;
+        if (n === 0) continue;
+        if (three.count + n === 3 && load + n - 1 <= limit) {
+          three.aside.forEach((tile) => solution.push(tile.id));
+          load -= three.count;
+          open.splice(open.indexOf(three), 1);
+        } else if (three.count + n < 3 && load + n <= limit) {
+          three.aside.forEach((tile) => solution.push(tile.id));
+          load += n;
+          three.count += n;
+          three.aside = [];
+        } else continue;
+        changed = true;
+        break;
+      }
+    }
+  };
+
+  for (let step = 0; step < order.length; step += 1) {
+    settle();
+    const left = order.length - 1 - step; // board tiles after this one
+    const need = open.reduce((sum, three) => sum + three.board, 0);
+    const addable = open.filter((three) => three.board > 0);
+    const twos = addable.filter((three) => three.count === 2);
+    const next = pool.find((three) => !isOpen(three.kind));
+    // Opening `next` puts its tile and its tiles set aside in the tray.
+    let mayOpen = false;
+    if (next && need + next.board - 1 <= left) {
+      mayOpen = next.aside.length > 0
+        ? load + 2 <= limit
+        : load + 1 < limit || (load + 1 === limit && twos.length > 0);
+    }
+
+    let three;
+    if (load === limit) {
+      if (twos.length === 0) return null;
+      three = pick(twos, random); // 1. full: complete a three that holds 2
+    } else if (addable.length === 0) {
+      if (!mayOpen) return null;
+      three = next; // 2. nothing to add to: open a three
+    } else if (mayOpen && random() < 0.5) {
+      three = next; // 3. open a three, one time in two
+    } else {
+      three = pick(addable, random); // 4. add to an open three
+    }
+    if (three === next) {
+      pool.splice(pool.indexOf(next), 1);
+      open.push(next);
+    }
+
+    kindOf.set(order[step].id, three.kind);
+    solution.push(order[step].id);
+    three.count += 1;
+    three.board -= 1;
+    load += 1;
+    if (three.count === 3) {
+      open.splice(open.indexOf(three), 1);
+      load -= 3;
+    }
+  }
+  settle();
+  if (open.length > 0 || pool.length > 0) return null;
+  return { kindOf, solution };
+}
+
+// True when tapping `solution` (ids of board tiles, with kindOf's kinds, and
+// of tiles set aside) from the tray as it is empties the tray, every tap
+// leaving at most 6 tiles in it. The taking order sees to it that each board
+// tile is free when its turn comes; a tile set aside is always free.
+function empties(solution, kindOf, tray, aside) {
+  const kindOfAside = new Map(aside.map((tile) => [tile.id, tile.kind]));
+  const counts = new Map();
+  for (const tile of tray) counts.set(tile.kind, (counts.get(tile.kind) || 0) + 1);
+  let held = tray.length;
+  for (const id of solution) {
+    const kind = kindOf.has(id) ? kindOf.get(id) : kindOfAside.get(id);
+    const n = (counts.get(kind) || 0) + 1;
+    counts.set(kind, n % 3);
+    held += n === 3 ? -2 : 1;
+    if (held >= TRAY_SIZE) return false;
+  }
+  return held === 0 && solution.length === kindOf.size + aside.length;
+}
+
+// Shuffle as it was up to version 0.3, kept for when shuffleDeal meets a dead
+// end: a taking order with dig 0, then the kinds on the board in runs along
+// it, first those with 2 tiles in the tray, then those with 1, then the rest,
+// each group from the lowest kind up, then shuffled with `random`, each kind
+// written down as often as it is on the board. A tile set aside goes in as
+// soon as two of its kind are in the tray, and those left at the end last.
+function runsDeal(board, tray, random, aside) {
   const order = takingOrder(board, random);
 
   const onBoard = new Map(); // kind -> how many tiles of it are on the board
@@ -351,23 +512,45 @@ export function shuffleDeal(board, tray, random) {
     }
   }
 
-  const kindOf = new Map(order.map((tile, i) => [tile, list[i]]));
+  const kindOf = new Map(order.map((tile, i) => [tile.id, list[i]]));
+  const counts = new Map();
+  for (const tile of tray) counts.set(tile.kind, (counts.get(tile.kind) || 0) + 1);
+  const waiting = aside.slice();
+  const solution = [];
+  const tapIn = (id, kind) => {
+    solution.push(id);
+    counts.set(kind, ((counts.get(kind) || 0) + 1) % 3);
+  };
+  const asideIn = () => {
+    for (let i = 0; i < waiting.length; ) {
+      if (counts.get(waiting[i].kind) === 2) {
+        const tile = waiting.splice(i, 1)[0];
+        tapIn(tile.id, tile.kind);
+      } else i += 1;
+    }
+  };
+  for (const tile of order) {
+    tapIn(tile.id, kindOf.get(tile.id));
+    asideIn();
+  }
+  waiting.forEach((tile) => tapIn(tile.id, tile.kind));
   return {
-    board: board.map((tile) => ({ ...tile, kind: kindOf.get(tile) })),
-    solution: order.map((tile) => tile.id),
+    board: board.map((tile) => ({ ...tile, kind: kindOf.get(tile.id) })),
+    solution,
   };
 }
 
-// Shuffle: the board of shuffleDeal takes the place of the board, with one
-// Shuffle fewer and no last tap, so Undo cannot go back past it. Works only
-// while the stage is being played. Nothing to do when the board holds fewer
-// than two kinds: there is nothing to mix.
-export function shuffle(state, random) {
+// Shuffle: the board of shuffleDeal, dealt with the stage's maxLoad and dig
+// and the tiles set aside, takes the place of the board, with one Shuffle
+// fewer and no last tap, so Undo cannot go back past it. Works only while the
+// stage is being played. Nothing to do when the board holds fewer than two
+// kinds: there is nothing to mix.
+export function shuffle(state, random, stage = {}) {
   if (state.helpers.shuffle < 1 || state.status !== "playing") return state;
   if (new Set(state.board.map((tile) => tile.kind)).size < 2) return state;
   return {
     ...state,
-    board: shuffleDeal(state.board, state.tray, random).board,
+    board: shuffleDeal(state.board, state.tray, random, stage, state.aside).board,
     helpers: { ...state.helpers, shuffle: state.helpers.shuffle - 1 },
     last: null,
   };

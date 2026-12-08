@@ -20,7 +20,7 @@
 // and the browser keeps one set of caches for both. So this worker makes,
 // reads and deletes only caches whose names begin with "mahjong-three-": a
 // cache named otherwise is never touched.
-const VERSION = "0.3.5";
+const VERSION = "0.4.0";
 const PREFIX = "mahjong-three-";
 const CACHE = PREFIX + VERSION;
 
@@ -49,14 +49,14 @@ const FILES = [
 // lower-case hex characters. "./" is the page index.html, so it is checked
 // against the digest of index.html.
 const DIGESTS = {
-  "index.html": "cbef8f7475baa2218a4cea23009c89669199374597aebff877bb2fc149841de4",
+  "index.html": "b1dc2dc177b4d55ac523a47b502fe52c35341b7211088b58be62a05cd3ec5880",
   "style.css": "326ab94442d3dfdc51c1cbbbc6e0ad98a4625099eb58c96101c202e438e91a25",
-  "app.js": "8f01fe8336013ddf5b4eb40b7a083154d32d397b3d2d0f0c1c3c91c46c60ceed",
-  "core.js": "e308bac46845a1b38fa326641a17df175f8b327d1af09d9edfd5b2f61294d0a4",
-  "stages.js": "559bd94c312da9d8b3cba3ecaf11ff083bbe1230281e61f27af463356c979e8b",
+  "app.js": "2953e8fa6b9001f486c819cbcaab03b87b39cb49ed8bf4200877b66a92ea8305",
+  "core.js": "33f67c45a24039ba4d363dd4d5e550eb7464aeceadbcd8d9a64019c20e206bdf",
+  "stages.js": "86407c6719bfd76b8fb27c49ac3376bd21493ca7c1ae4c1f462ebf459d720426",
   "tiles.js": "d6c10bc14f3c733cc9c27bdf2028379183c9e6b5579fcce095ab2f20d44508fe",
   "bitmaps.js": "89c6efbe09575a909f350d2417a1df6b2ef9328f915d3d1245d65c414c35facc",
-  "texts.js": "474034ecdb5e101f6ba849b1644e6964c2d9b957b8a47155b56f41d7214880da",
+  "texts.js": "9d227e1acd4a5d5529f1add80231cb88f2aab6cdbbc1e8b7518c9e85315a5529",
   "store.js": "2d8bcb1666e02baa6c4eace7d9f7a56621dfa3498433be7f6071e67a13f59a83",
   "sound.js": "7a2297d3050e2313fb27bc614f000f75251213aaf78bf30c32ac4815d9e04fa5",
   "manifest.webmanifest": "5ca737f17904e7a6a414cea66f00eb97a51213dfd82931417fe7202d281d7a72",

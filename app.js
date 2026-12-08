@@ -1411,9 +1411,10 @@ function onAside() {
 // Move 11: Shuffle, with the sound "shuffle" and its buzz. Every board tile
 // flips over and comes back with its new picture, the flip spreading out from
 // the middle of the board; tiles in the tray and set aside stay as they are.
+// The pictures are dealt again as the stage deals them (design section 4).
 function onShuffle() {
   const before = game;
-  const next = shuffle(before, makeRandom(newSeed()));
+  const next = shuffle(before, makeRandom(newSeed()), stageFor(before.stage));
   if (next === before) {
     sfx("blocked");
     return;
