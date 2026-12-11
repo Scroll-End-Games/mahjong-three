@@ -1,5 +1,6 @@
 // Every word on the screen of Mahjong Three, and its version (design-v1_9.md,
-// sections 2 and 8). app.js puts them into the page with textContent, never
+// sections 2 and 8; design-v2_12.md, sections 6 and 8, for Start over and the
+// best). app.js puts them into the page with textContent, never
 // as markup. The pictures' names, which a tile carries as its label, are in
 // tiles.js (section 6). The data is frozen, so no code can change a word by
 // mistake. Nothing is imported. screenLines, at the end, picks the lines of
@@ -22,7 +23,7 @@ const homeKept = "Play from the home screen: your game is kept there, even after
 
 export const texts = freeze({
   name: "Mahjong Three",
-  version: "0.4.0",
+  version: "0.4.1",
 
   // the header and the helpers
   stage: "Stage",
@@ -36,6 +37,7 @@ export const texts = freeze({
 
   // the menu (section 8)
   restart: "Restart stage",
+  startOver: "Start over",
   howToPlay: "How to play",
   howToPlayLines: [
     "Tap a light tile to move it into the tray.",
@@ -61,6 +63,12 @@ export const texts = freeze({
   trayFullText: "No three the same fit in. A helper can make room, or try the stage again.",
   tryAgain: "Try again",
   play: "Play",
+  // the question Start over opens (section 6; the owner's "Yes, build it",
+  // 11 December 2026), and the word of the best in the header
+  startOverAsk: "Start over?",
+  startOverText: "Back to stage 1 with a fresh board. Your best stays.",
+  cancel: "Cancel",
+  best: "Best",
 
   // the line in place of the board when it has too little room (section 6, "Board")
   turnUpright: "Turn your phone upright to play.",
@@ -81,6 +89,14 @@ export function screenLines(words, { iphone = false, standalone = false, framed 
   const howto = iphone && !standalone && !framed ? [...words.howToPlayLines, words.homeKept] : [...words.howToPlayLines];
   const home = framed || app ? null : iphone ? [words.homeIphone, words.homeAndroid] : [words.homeAndroid, words.homeIphone];
   return { howto, home };
+}
+
+// The best in the header (design-v2_12.md, section 6; the brief's rule 10):
+// the highest stage cleared, which is the stage reached less 1, as "Best 25";
+// or null while no stage has been cleared, when reached is 1, or when reached
+// is not a whole number from 1. The word is given, never changed.
+export function bestLine(words, reached) {
+  return Number.isSafeInteger(reached) && reached >= 2 ? `${words.best} ${reached - 1}` : null;
 }
 
 // Whether the game runs inside one of its apps (design-v2_7.md, sections 8 and

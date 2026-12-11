@@ -3,7 +3,7 @@
 <html lang="en" class="boot">
 <head>
   <meta charset="utf-8">
-  <!-- The lock (design-v2_11.md, section 2): only the game's own files may run, style or load here,
+  <!-- The lock (design-v2_12.md, section 2): only the game's own files may run, style or load here,
        with the one inline script below named by its hash and the pictures the game draws itself
        (blob:); no plugin, no other base address, and no other site. -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-bKVr39rwEN1+UUg6JgtmGwQmn+LVRbq9OHE7AuJeDFg='; img-src 'self' blob:; object-src 'none'; base-uri 'none'">
@@ -46,10 +46,12 @@
   <main class="game" id="game">
     <header class="hdr">
       <h1 class="stage" id="stageTitle"></h1>
+      <p class="best" id="best" hidden></p>
       <button class="menu-btn" id="menuBtn" type="button" data-label="menu" aria-expanded="false" aria-controls="menu"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 7H20M4 12H20M4 17H20"/></svg></button>
       <div class="line" aria-hidden="true"><i id="lineFill"></i></div>
       <div class="menu" id="menu" role="dialog" data-label="menu" hidden>
         <button class="mrow" id="mRestart" type="button" data-text="restart"></button>
+        <button class="mrow" id="mStartOver" type="button" data-text="startOver"></button>
         <button class="mrow" id="mHowto" type="button" aria-expanded="false" aria-controls="howtoLines" data-text="howToPlay"></button>
         <ol class="lines" id="howtoLines" hidden></ol>
         <button class="mrow" id="mHome" type="button" aria-expanded="false" aria-controls="homeLines" data-text="homeScreen"></button>
@@ -79,6 +81,14 @@
         </section>
         <section class="end room" id="roomPanel" role="dialog" aria-live="polite" aria-labelledby="roomLine" hidden>
           <p id="roomLine"></p>
+        </section>
+        <section class="end" id="askPanel" role="dialog" aria-live="polite" aria-labelledby="askTitle" hidden>
+          <h2 class="ptitle" id="askTitle" data-text="startOverAsk"></h2>
+          <p data-text="startOverText"></p>
+          <div class="pbtns">
+            <button class="pbtn" id="pCancel" type="button" data-text="cancel"></button>
+            <button class="pbtn" id="pStartOver" type="button" data-text="startOver"></button>
+          </div>
         </section>
         <section class="end" id="lostPanel" role="dialog" aria-live="polite" aria-labelledby="lostTitle" hidden>
           <h2 class="ptitle" id="lostTitle" data-text="trayFull"></h2>

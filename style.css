@@ -236,6 +236,8 @@ button { font-family: inherit; color: inherit; -webkit-appearance: none; appeara
 
 .hdr { position: relative; flex: none; height: 48px; }
 .stage { position: absolute; left: 60px; right: 60px; top: 13px; margin: 0; text-align: center; font-size: 18px; font-weight: 700; }
+/* the best (section 6): on the left, its baseline level with the stage number's */
+.best { position: absolute; left: 16px; top: 20px; margin: 0; font-size: 12px; font-weight: 700; line-height: 16px; white-space: nowrap; color: var(--soft); pointer-events: none; }
 .menu-btn {
   position: absolute; right: 8px; top: 2px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   border: 0; border-radius: 12px; background: none; color: var(--ink); cursor: pointer;

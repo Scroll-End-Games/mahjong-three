@@ -16,7 +16,9 @@
 // without internet. Since task 13e (design-v2_2.md, sections 6 and 8): a page
 // takes over what another page of the game has kept (takeOver), and a touch
 // that lands too soon on a screen that has just changed under the finger takes
-// no tile (heldBack, in core.js).
+// no tile (heldBack, in core.js). Since task 28 (design-v2_12.md, sections 6
+// and 8): the menu's Start over, which asks first and then deals stage 1 with
+// the stage reached kept, and the best in the header (bestLine, texts.js).
 //
 // Each tile is one <button>, made once per deal and kept by its id. It is
 // only ever moved with its transform: nothing is drawn again from scratch.
@@ -48,7 +50,7 @@ import {
 import { buzz, setSwitches, sfx, wake } from "./sound.js";
 import { stageFor } from "./stages.js";
 import { KEY, load, save } from "./store.js";
-import { inAppAt, screenLines, texts } from "./texts.js";
+import { bestLine, inAppAt, screenLines, texts } from "./texts.js";
 import { tiles } from "./tiles.js";
 
 // Sizes of section 6, in CSS pixels. The cell of the board is core.js's cellFor.
@@ -102,12 +104,13 @@ const trayEl = byId("tray");
 const slotEls = Array.from(trayEl.querySelectorAll(".slot"));
 const lineFill = byId("lineFill");
 const stageTitle = byId("stageTitle");
+const bestEl = byId("best");
 const helperEls = { undo: byId("hUndo"), aside: byId("hAside"), shuffle: byId("hShuffle") };
 const ringEl = byId("ring");
 const scrim = byId("scrim");
 const menuBtn = byId("menuBtn");
 const menuEl = byId("menu");
-const panels = { howto: byId("howtoPanel"), won: byId("wonPanel"), lost: byId("lostPanel"), room: byId("roomPanel") };
+const panels = { howto: byId("howtoPanel"), ask: byId("askPanel"), won: byId("wonPanel"), lost: byId("lostPanel"), room: byId("roomPanel") };
 const starEls = Array.from(panels.won.querySelectorAll(".stars svg"));
 const lostUndo = byId("pUndo");
 const lostAside = byId("pAside");
@@ -170,6 +173,8 @@ let geom = null; // where everything lies in the column, from measure()
 let measured = 0; // how often the column was measured: a flight that outlives a new size lands at its new place at once
 let menuOpen = false;
 let howtoOpen = false; // How to play at the first start
+let askOpen = false; // the question "Start over?", opened from the menu; never kept
+let endHeld = false; // an end panel whose wait ended while the question was open: it rises once Cancel closes the question
 let endOpen = null; // "won" or "lost" once its end panel has opened, after the wait of moves 13 and 14
 let cramped = null; // "turn" or "zoom" while the room line shows in place of the board (section 6, "Board"), else null
 let ringId = null; // the tile the first-tap ring shows, or null
@@ -676,6 +681,7 @@ function draw() {
 
   const title = `${word("stage")} ${game.stage}`;
   if (stageTitle.textContent !== title) stageTitle.textContent = title;
+  drawBest();
   lineFill.style.transform = `scaleX(${(extent.count - game.board.length) / extent.count})`;
   guideEl.classList.toggle("on", game.aside.length > 0);
   setHelper(helperEls.undo, game.helpers.undo, canUndo());
@@ -693,11 +699,14 @@ function drawRing() {
   ringEl.style.top = `${round(p.y - RING_OUT, 2)}px`;
 }
 
-// The panel that shows: How to play at the first start, else "Stage cleared"
-// or "Tray full" once it has opened after its wait, else none.
+// The panel that shows: the room line, else How to play at the first start,
+// else the question "Start over?", else "Stage cleared" or "Tray full" once
+// it has opened after its wait, else none. An end panel whose wait ends while
+// the question is open opens once the question is closed.
 function openPanel() {
   if (cramped) return "room";
   if (howtoOpen) return "howto";
+  if (askOpen) return "ask";
   return endOpen;
 }
 
@@ -726,6 +735,14 @@ function drawOverlays() {
   menuEl.hidden = !menuOpen;
   menuBtn.setAttribute("aria-expanded", menuOpen ? "true" : "false");
   scrim.classList.toggle("on", menuOpen || panel !== null);
+}
+
+// The best in the header (section 6): the highest stage cleared, the stage
+// reached less 1, or hidden while no stage has been cleared.
+function drawBest() {
+  const line = bestLine(texts, reached);
+  bestEl.hidden = line === null;
+  if (line !== null && bestEl.textContent !== line) bestEl.textContent = line;
 }
 
 // The look on screen: the one chosen, or else the light look, also on a phone
@@ -1093,9 +1110,22 @@ function endAfterWait(kind) {
   else open();
 }
 
+// While the question "Start over?" is open, the end panel waits under it and
+// rises, with its stars and their notes, only once Cancel has closed it
+// (showEnd), so that nothing of it sounds under the question (section 6,
+// "End panels"). endHeld marks that wait, so that a game taken over from
+// another page meanwhile, whose panel comes back without moves or sounds
+// (bringBack), is never made to rise by Cancel.
 function openEnd(kind) {
   endOpen = kind;
   drawOverlays();
+  if (askOpen) {
+    endHeld = true;
+    return;
+  }
+  showEnd(kind);
+}
+function showEnd(kind) {
   rise(panels[kind]);
   if (kind === "won") popStars();
 }
@@ -1453,6 +1483,7 @@ function clearAll() {
   turning.clear();
   fx.textContent = "";
   endOpen = null;
+  endHeld = false;
   warned = false;
   step = 0;
   lastMatch = -Infinity;
@@ -1470,6 +1501,7 @@ function start(stageNumber, firstStart) {
   extent = extentOf(slots);
   clearAll();
   menuOpen = false;
+  askOpen = false; // a new deal answers the question "Start over?"
   howtoOpen = firstStart;
   ringId = firstStart ? deal(slots, stage.kinds, stage.maxLoad, makeRandom(seed), stage.dig).solution[0] : null;
   measure();
@@ -1496,6 +1528,7 @@ function bringBack(state) {
   game = state;
   extent = extentOf(slots);
   endOpen = state.status === "won" || state.status === "lost" ? state.status : null;
+  endHeld = false; // brought back as it is, without moves or sounds, also after Cancel
   measure();
   render();
   drawWarn(false);
@@ -1595,6 +1628,31 @@ byId("mRestart").addEventListener("click", () => {
   sfx("button");
   start(game.stage, false);
 });
+// Start over (section 6, "End panels"; section 8): the row closes the menu and
+// asks first, so that one stray tap never takes the game back to stage 1.
+// Cancel leaves the game as it was. Start over deals stage 1 with a new seed,
+// all three helpers, no How to play and no ring; the stage reached, which
+// gives the best, the look and the switches stay, and start() keeps it all.
+// Nothing else is cleared: not the storage, which Slatefall shares at the
+// game's address, and not the offline copy, which is the game itself.
+byId("mStartOver").addEventListener("click", () => {
+  if (openPanel()) return;
+  sfx("button");
+  askOpen = true;
+  drawOverlays();
+  rise(panels.ask);
+});
+byId("pCancel").addEventListener("click", () => {
+  sfx("button");
+  askOpen = false;
+  drawOverlays();
+  if (endHeld && endOpen && openPanel() === endOpen) showEnd(endOpen);
+  endHeld = false;
+});
+byId("pStartOver").addEventListener("click", () => {
+  sfx("button");
+  start(1, false);
+});
 
 // "How to play" and "Add to home screen" open their lines below their row.
 [["mHowto", "howtoLines"], ["mHome", "homeLines"]].forEach(([rowId, listId]) => {
@@ -1693,6 +1751,7 @@ window.addEventListener("resize", () => {
 function takeOver() {
   const kept = load(storage);
   reached = Math.max(reached, kept.reached);
+  if (game) drawBest();
   if (kept.sound !== sound || kept.vibration !== vibration) {
     sound = kept.sound;
     vibration = kept.vibration;
